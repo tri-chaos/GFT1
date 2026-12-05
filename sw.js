@@ -1,9 +1,9 @@
 /**
- * Guitar Fretboard Tone Studio - Service Worker
- * オフラインキャッシュと高速起動をサポートします。
+ * Guitar Fretboard Tone Studio - Service Worker (v2)
+ * 古いキャッシュの自動削除と、オフライン・起動時の確実なフォールバックを提供します。
  */
 
-const CACHE_NAME = 'fretboard-studio-v1';
+const CACHE_NAME = 'fretboard-studio-v2';
 
 // キャッシュするローカルおよび外部CDNリソース
 const ASSETS_TO_CACHE = [
@@ -15,14 +15,14 @@ const ASSETS_TO_CACHE = [
   'https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js'
 ];
 
-// インストール時にアセットをキャッシュ
+// インストール時にアセットをキャッシュし、待機せず即座に有効化
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return Promise.allSettled(
         ASSETS_TO_CACHE.map((url) =>
           cache.add(url).catch((err) => {
-            console.warn('[SW] Failed to cache during install:', url, err);
+            console.warn('[SW] Failed to cache asset:', url, err);
           })
         )
       );
@@ -30,7 +30,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// 古いキャッシュの削除と即時制御開始
+// 有効化時に古いバージョンのキャッシュ（v1など）をすべて削除
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
@@ -43,15 +43,31 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// フェッチ戦略: キャッシュ優先 ＋ バックグラウンド更新（Stale-While-Revalidate）
+// フェッチ戦略: ネットワーク優先 ＋ キャッシュフォールバック（起動失敗を防止）
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
+  // ページ遷移（HTML本体）の読み込みは常に最新ネットワークを優先し、失敗時のみキャッシュへ
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match('./index.html') || caches.match('./'))
+    );
+    return;
+  }
+
+  // その他のアセット（CSS/JS/フォント等）はキャッシュ優先＋バックグラウンド更新
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       const fetchPromise = fetch(event.request)
         .then((networkResponse) => {
-          // 正常なレスポンス（またはCDN等のopaqueレスポンス）をキャッシュに保存
           if (
             networkResponse &&
             (networkResponse.status === 200 || networkResponse.type === 'opaque')
@@ -63,12 +79,7 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => {
-          // オフライン時はナビゲーションリクエストに対してindex.htmlをフォールバック
-          if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
-          }
-        });
+        .catch(() => cachedResponse);
 
       return cachedResponse || fetchPromise;
     })
