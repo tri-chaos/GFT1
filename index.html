@@ -4,6 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Guitar Fretboard Tone Studio</title>
+
+    <!-- PWA Manifest & Theme Settings -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="FretStudio">
+    <link id="apple-touch-icon" rel="apple-touch-icon" href="">
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter -->
@@ -27,9 +36,9 @@
             scrollbar-width: none;
         }
         canvas {
-            touch-action: none; /* Prevent default browser pinch/scroll on canvas so we can handle custom gestures */
+            touch-action: none;
         }
-        /* Landscape mobile optimization: compact header/footer & collapsible deck so fretboard gets maximum vertical space */
+        /* Landscape mobile optimization */
         @media (orientation: landscape) and (max-height: 540px) {
             .landscape-compact-header {
                 padding-top: 0.2rem;
@@ -71,6 +80,11 @@
 
         <!-- View & Audio Controls -->
         <div class="flex items-center gap-1.5">
+            <!-- Install PWA App Button (shown when install prompt is available) -->
+            <button id="btn-install-app" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-xs font-bold text-slate-950 shadow transition active:scale-95" title="アプリとしてインストール">
+                📲 アプリ化
+            </button>
+
             <!-- Sound Toggle -->
             <button id="btn-sound" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition active:scale-95" title="サウンドON/OFF">
                 <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -134,7 +148,7 @@
             メッセージ
         </div>
 
-        <!-- Floating Quick Fret Jump Pills (0F, 3F, 5F, 7F, 9F, 12F, 15F, 17F, 21F) -->
+        <!-- Floating Quick Fret Jump Pills -->
         <div id="jump-pills-bar" class="absolute bottom-1.5 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-slate-900/85 backdrop-blur-sm px-2 py-0.5 rounded-full border border-slate-800/80 shadow-lg max-w-[95vw] overflow-x-auto no-scrollbar">
             <span class="text-[10px] text-slate-400 px-1 font-semibold">移動:</span>
             <button data-jump="0" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">Open</button>
@@ -148,7 +162,7 @@
         </div>
     </main>
 
-    <!-- Bottom Control Deck (Tabs for Paint/Tools, Scale/Chord Generator, Tuning/Board Settings) -->
+    <!-- Bottom Control Deck -->
     <footer id="bottom-deck" class="bg-slate-900 border-t border-slate-800 shrink-0 z-20 flex flex-col">
         <!-- Tab Navigation -->
         <div class="flex border-b border-slate-800 text-xs font-semibold items-center">
@@ -161,7 +175,6 @@
             <button data-tab="settings" class="landscape-compact-tab tab-btn flex-1 py-2 text-center border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
                 ⚙️ 指板・チューニング
             </button>
-            <!-- Collapse/Expand Button (especially useful in landscape mode) -->
             <button id="btn-toggle-deck" class="px-3 py-1.5 text-slate-300 hover:text-amber-400 border-l border-slate-800 flex items-center gap-1 text-[11px] shrink-0" title="ツールパネルの開閉">
                 <span id="deck-toggle-icon">▼</span>
                 <span id="deck-toggle-label" class="hidden sm:inline">隠す</span>
@@ -169,159 +182,213 @@
         </div>
 
         <div id="deck-panels">
-        <!-- Tab 1: Paint & Edit Tools -->
-        <div id="tab-paint" class="landscape-compact-panel tab-panel p-2.5 flex flex-col gap-2.5">
-            <!-- Color Palette & Eraser Row -->
-            <div class="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pb-0.5">
-                <div class="flex items-center gap-2" id="color-palette">
-                    <!-- Colors injected via JS -->
+            <!-- Tab 1: Paint & Edit Tools -->
+            <div id="tab-paint" class="landscape-compact-panel tab-panel p-2.5 flex flex-col gap-2.5">
+                <div class="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                    <div class="flex items-center gap-2" id="color-palette"></div>
+                    <div class="flex items-center gap-1.5 shrink-0 pl-2 border-l border-slate-700">
+                        <button id="tool-eraser" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1 transition active:scale-95">
+                            <span>🧽</span> 消去
+                        </button>
+                        <button id="tool-pan" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1 transition active:scale-95">
+                            <span>✋</span> スライド
+                        </button>
+                    </div>
                 </div>
 
-                <!-- Eraser & Pan Mode Buttons -->
-                <div class="flex items-center gap-1.5 shrink-0 pl-2 border-l border-slate-700">
-                    <button id="tool-eraser" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1 transition active:scale-95">
-                        <span>🧽</span> 消去
-                    </button>
-                    <button id="tool-pan" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1 transition active:scale-95">
-                        <span>✋</span> スライド
-                    </button>
-                </div>
-            </div>
-
-            <!-- Batch Actions Row -->
-            <div class="flex items-center justify-between gap-1.5 text-xs">
-                <div class="flex items-center gap-1.5">
-                    <button id="btn-paint-same-note" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition active:scale-95">
-                        ✨ 同音一括塗り: <span id="same-note-toggle" class="font-bold text-slate-400">OFF</span>
-                    </button>
-                    <button id="btn-undo" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition active:scale-95 disabled:opacity-40">
-                        ↩️ 戻す
+                <div class="flex items-center justify-between gap-1.5 text-xs">
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-paint-same-note" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition active:scale-95">
+                            ✨ 同音一括塗り: <span id="same-note-toggle" class="font-bold text-slate-400">OFF</span>
+                        </button>
+                        <button id="btn-undo" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition active:scale-95 disabled:opacity-40">
+                            ↩️ 戻す
+                        </button>
+                    </div>
+                    <button id="btn-clear-all" class="px-3 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/70 text-rose-200 font-medium transition active:scale-95">
+                        🗑️ 全消去
                     </button>
                 </div>
-                <button id="btn-clear-all" class="px-3 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/70 text-rose-200 font-medium transition active:scale-95">
-                    🗑️ 全消去
-                </button>
-            </div>
-        </div>
-
-        <!-- Tab 2: Scale & Chord Auto-Mapper -->
-        <div id="tab-presets" class="landscape-compact-panel tab-panel hidden p-2.5 flex flex-col gap-2">
-            <div class="grid grid-cols-3 gap-2">
-                <!-- Root Note Selector -->
-                <div>
-                    <label class="block text-[10px] text-slate-400 mb-0.5">ルート音 (Root)</label>
-                    <select id="preset-root" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-500">
-                        <option value="0">C</option>
-                        <option value="1">C# / Db</option>
-                        <option value="2">D</option>
-                        <option value="3">D# / Eb</option>
-                        <option value="4">E</option>
-                        <option value="5">F</option>
-                        <option value="6">F# / Gb</option>
-                        <option value="7">G</option>
-                        <option value="8">G# / Ab</option>
-                        <option value="9" selected>A</option>
-                        <option value="10">A# / Bb</option>
-                        <option value="11">B</option>
-                    </select>
-                </div>
-
-                <!-- Scale / Arpeggio Type Selector -->
-                <div class="col-span-2">
-                    <label class="block text-[10px] text-slate-400 mb-0.5">スケール / コードトーン</label>
-                    <select id="preset-type" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-500">
-                        <optgroup label="ペンタトニック / ブルース">
-                            <option value="minor_pentatonic" selected>マイナー・ペンタトニック (1, b3, 4, 5, b7)</option>
-                            <option value="major_pentatonic">メジャー・ペンタトニック (1, 2, 3, 5, 6)</option>
-                            <option value="blues">ブルース・スケール (1, b3, 4, b5, 5, b7)</option>
-                        </optgroup>
-                        <optgroup label="チャーチモード / 基本スケール">
-                            <option value="major">メジャー / イオニアン (1, 2, 3, 4, 5, 6, 7)</option>
-                            <option value="natural_minor">ナチュラル・マイナー / エオリアン</option>
-                            <option value="dorian">ドリアン (1, 2, b3, 4, 5, 6, b7)</option>
-                            <option value="mixolydian">ミクソリディアン (1, 2, 3, 4, 5, 6, b7)</option>
-                            <option value="harmonic_minor">ハーモニック・マイナー</option>
-                        </optgroup>
-                        <optgroup label="コードトーン (アルペジオ)">
-                            <option value="maj7">メジャー7th (1, 3, 5, 7)</option>
-                            <option value="min7">マイナー7th (1, b3, 5, b7)</option>
-                            <option value="dom7">ドミナント7th (1, 3, 5, b7)</option>
-                            <option value="m7b5">マイナー7th b5 (1, b3, b5, b7)</option>
-                        </optgroup>
-                    </select>
-                </div>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-0.5">
-                <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-                    <input type="checkbox" id="preset-color-by-degree" checked class="rounded bg-slate-800 border-slate-600 text-amber-500 focus:ring-0">
-                    <span>度数ごとに自動色分け (R=赤, 3rd=青, 5th=緑...)</span>
-                </label>
-                <button id="btn-apply-preset" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow transition active:scale-95 shrink-0">
-                    指板に表示
-                </button>
-            </div>
-        </div>
+            <!-- Tab 2: Scale & Chord Auto-Mapper -->
+            <div id="tab-presets" class="landscape-compact-panel tab-panel hidden p-2.5 flex flex-col gap-2">
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block text-[10px] text-slate-400 mb-0.5">ルート音 (Root)</label>
+                        <select id="preset-root" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-500">
+                            <option value="0">C</option>
+                            <option value="1">C# / Db</option>
+                            <option value="2">D</option>
+                            <option value="3">D# / Eb</option>
+                            <option value="4">E</option>
+                            <option value="5">F</option>
+                            <option value="6">F# / Gb</option>
+                            <option value="7">G</option>
+                            <option value="8">G# / Ab</option>
+                            <option value="9" selected>A</option>
+                            <option value="10">A# / Bb</option>
+                            <option value="11">B</option>
+                        </select>
+                    </div>
 
-        <!-- Tab 3: Fretboard & Tuning Settings -->
-        <div id="tab-settings" class="landscape-compact-panel tab-panel hidden p-2.5 flex flex-col gap-2 text-xs">
-            <div class="grid grid-cols-3 gap-2">
-                <!-- Tuning Preset -->
-                <div>
-                    <label class="block text-[10px] text-slate-400 mb-0.5">チューニング</label>
-                    <select id="setting-tuning" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100">
-                        <option value="standard" selected>レギュラー (EADGBE)</option>
-                        <option value="drop_d">ドロップD (DADGBE)</option>
-                        <option value="half_down">半音下げ (Eb Ab Db Gb Bb Eb)</option>
-                        <option value="open_g">オープンG (DGDGBD)</option>
-                        <option value="dadgad">DADGAD</option>
-                        <option value="7string">7弦レギュラー (BEADGBE)</option>
-                    </select>
+                    <div class="col-span-2">
+                        <label class="block text-[10px] text-slate-400 mb-0.5">スケール / コードトーン</label>
+                        <select id="preset-type" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-500">
+                            <optgroup label="ペンタトニック / ブルース">
+                                <option value="minor_pentatonic" selected>マイナー・ペンタトニック (1, b3, 4, 5, b7)</option>
+                                <option value="major_pentatonic">メジャー・ペンタトニック (1, 2, 3, 5, 6)</option>
+                                <option value="blues">ブルース・スケール (1, b3, 4, b5, 5, b7)</option>
+                            </optgroup>
+                            <optgroup label="チャーチモード / 基本スケール">
+                                <option value="major">メジャー / イオニアン (1, 2, 3, 4, 5, 6, 7)</option>
+                                <option value="natural_minor">ナチュラル・マイナー / エオリアン</option>
+                                <option value="dorian">ドリアン (1, 2, b3, 4, 5, 6, b7)</option>
+                                <option value="mixolydian">ミクソリディアン (1, 2, 3, 4, 5, 6, b7)</option>
+                                <option value="harmonic_minor">ハーモニック・マイナー</option>
+                            </optgroup>
+                            <optgroup label="コードトーン (アルペジオ)">
+                                <option value="maj7">メジャー7th (1, 3, 5, 7)</option>
+                                <option value="min7">マイナー7th (1, b3, 5, b7)</option>
+                                <option value="dom7">ドミナント7th (1, 3, 5, b7)</option>
+                                <option value="m7b5">マイナー7th b5 (1, b3, b5, b7)</option>
+                            </optgroup>
+                        </select>
+                    </div>
                 </div>
 
-                <!-- Fret Count -->
-                <div>
-                    <label class="block text-[10px] text-slate-400 mb-0.5">フレット数</label>
-                    <select id="setting-frets" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100">
-                        <option value="21">21 フレット</option>
-                        <option value="22" selected>22 フレット</option>
-                        <option value="24">24 フレット</option>
-                    </select>
+                <div class="flex items-center justify-between gap-2 pt-0.5">
+                    <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                        <input type="checkbox" id="preset-color-by-degree" checked class="rounded bg-slate-800 border-slate-600 text-amber-500 focus:ring-0">
+                        <span>度数ごとに自動色分け (R=赤, 3rd=青, 5th=緑...)</span>
+                    </label>
+                    <button id="btn-apply-preset" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow transition active:scale-95 shrink-0">
+                        指板に表示
+                    </button>
                 </div>
+            </div>
 
-                <!-- Wood Theme -->
-                <div>
-                    <label class="block text-[10px] text-slate-400 mb-0.5">指板材カラー</label>
-                    <select id="setting-wood" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100">
-                        <option value="rosewood" selected>ローズウッド</option>
-                        <option value="maple">メイプル</option>
-                        <option value="ebony">エボニー (黒檀)</option>
-                    </select>
+            <!-- Tab 3: Fretboard & Tuning Settings -->
+            <div id="tab-settings" class="landscape-compact-panel tab-panel hidden p-2.5 flex flex-col gap-2 text-xs">
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block text-[10px] text-slate-400 mb-0.5">チューニング</label>
+                        <select id="setting-tuning" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100">
+                            <option value="standard" selected>レギュラー (EADGBE)</option>
+                            <option value="drop_d">ドロップD (DADGBE)</option>
+                            <option value="half_down">半音下げ (Eb Ab Db Gb Bb Eb)</option>
+                            <option value="open_g">オープンG (DGDGBD)</option>
+                            <option value="dadgad">DADGAD</option>
+                            <option value="7string">7弦レギュラー (BEADGBE)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] text-slate-400 mb-0.5">フレット数</label>
+                        <select id="setting-frets" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100">
+                            <option value="21">21 フレット</option>
+                            <option value="22" selected>22 フレット</option>
+                            <option value="24">24 フレット</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] text-slate-400 mb-0.5">指板材カラー</label>
+                        <select id="setting-wood" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100">
+                            <option value="rosewood" selected>ローズウッド</option>
+                            <option value="maple">メイプル</option>
+                            <option value="ebony">エボニー (黒檀)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="text-[11px] text-slate-400 flex items-center justify-between pt-0.5">
+                    <span>💡 2本指ピンチでズーム・ドラッグでスライド移動できます</span>
+                    <button id="btn-export-png" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium">
+                        📷 画像保存
+                    </button>
                 </div>
             </div>
-            <div class="text-[11px] text-slate-400 flex items-center justify-between pt-0.5">
-                <span>💡 2本指ピンチでズーム・ドラッグでスライド移動できます</span>
-                <button id="btn-export-png" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium">
-                    📷 画像保存
-                </button>
-            </div>
-        </div>
         </div>
     </footer>
 
     <script>
         /**
-         * Guitar Fretboard Tone Studio
-         * Realistic 12th-root-of-2 fret spacing, multi-touch zoom & pan,
-         * custom tone color mapping, scale/chord generator, and Tone.js plucked audio.
+         * PWA Service Worker Registration & Install Prompt Handler
          */
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then((reg) => console.log('Service Worker registered:', reg.scope))
+                    .catch((err) => console.warn('Service Worker registration failed:', err));
+            });
+        }
 
-        // --- Musical Constants ---
+        // Generate iOS Apple Touch Icon dynamically via Canvas
+        (function generateAppleTouchIcon() {
+            const iconCanvas = document.createElement('canvas');
+            iconCanvas.width = 180;
+            iconCanvas.height = 180;
+            const ictx = iconCanvas.getContext('2d');
+
+            const grad = ictx.createLinearGradient(0, 0, 180, 180);
+            grad.addColorStop(0, '#f59e0b');
+            grad.addColorStop(1, '#ea580c');
+            ictx.fillStyle = grad;
+            ictx.fillRect(0, 0, 180, 180);
+
+            // Guitar fretboard lines & dots motif
+            ictx.strokeStyle = 'rgba(255,255,255,0.85)';
+            ictx.lineWidth = 4;
+            for (let i = 1; i <= 4; i++) {
+                const y = 36 * i;
+                ictx.beginPath();
+                ictx.moveTo(24, y);
+                ictx.lineTo(156, y);
+                ictx.stroke();
+            }
+            ictx.fillStyle = '#0f172a';
+            ictx.beginPath();
+            ictx.arc(65, 72, 12, 0, Math.PI * 2);
+            ictx.arc(115, 108, 12, 0, Math.PI * 2);
+            ictx.fill();
+
+            const linkEl = document.getElementById('apple-touch-icon');
+            if (linkEl) linkEl.href = iconCanvas.toDataURL('image/png');
+        })();
+
+        // Android / Desktop Chrome PWA Install Button
+        let deferredPrompt = null;
+        const btnInstallApp = document.getElementById('btn-install-app');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            btnInstallApp.classList.remove('hidden');
+        });
+
+        btnInstallApp.addEventListener('click', async () => {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') {
+                btnInstallApp.classList.add('hidden');
+            }
+            deferredPrompt = null;
+        });
+
+        window.addEventListener('appinstalled', () => {
+            btnInstallApp.classList.add('hidden');
+            showToast('アプリがインストールされました！');
+        });
+
+        /**
+         * Guitar Fretboard Tone Studio Core Logic
+         */
         const NOTE_NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
         const DEGREE_NAMES = ['R', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
 
         const TUNINGS = {
-            standard: { name: 'Standard', midi: [64, 59, 55, 50, 45, 40] }, // High E4 down to Low E2
+            standard: { name: 'Standard', midi: [64, 59, 55, 50, 45, 40] },
             drop_d:   { name: 'Drop D',   midi: [64, 59, 55, 50, 45, 38] },
             half_down:{ name: 'Eb Std',   midi: [63, 58, 54, 49, 44, 39] },
             open_g:   { name: 'Open G',   midi: [62, 59, 55, 50, 43, 38] },
@@ -356,20 +423,19 @@
             { id: 'white',  hex: '#f8fafc', text: '#0f172a', label: '白' }
         ];
 
-        // Degree-to-Color mapping for automatic scale/chord coloring
         const DEGREE_COLORS = {
-            0:  '#ef4444', // Root: Red
-            1:  '#a855f7', // b2: Purple
-            2:  '#f59e0b', // 2: Amber
-            3:  '#06b6d4', // b3: Cyan
-            4:  '#3b82f6', // 3: Blue
-            5:  '#f97316', // 4: Orange
-            6:  '#ec4899', // b5: Pink
-            7:  '#10b981', // 5: Emerald
-            8:  '#a855f7', // b6: Purple
-            9:  '#f59e0b', // 6: Amber
-            10: '#06b6d4', // b7: Cyan
-            11: '#3b82f6'  // 7: Blue
+            0:  '#ef4444',
+            1:  '#a855f7',
+            2:  '#f59e0b',
+            3:  '#06b6d4',
+            4:  '#3b82f6',
+            5:  '#f97316',
+            6:  '#ec4899',
+            7:  '#10b981',
+            8:  '#a855f7',
+            9:  '#f59e0b',
+            10: '#06b6d4',
+            11: '#3b82f6'
         };
 
         const WOOD_THEMES = {
@@ -399,39 +465,32 @@
             }
         };
 
-        // --- Application State ---
         const state = {
             tuningKey: 'standard',
             fretCount: 22,
             woodTheme: 'rosewood',
             leftHanded: false,
-            labelMode: 'note', // 'note' | 'degree' | 'none'
-            rootNote: 9, // Default A
+            labelMode: 'note',
+            rootNote: 9,
             soundEnabled: true,
 
-            // Tool state
-            activeTool: 'paint', // 'paint' | 'eraser' | 'pan'
+            activeTool: 'paint',
             selectedColor: PALETTE[0].hex,
             paintSameNote: false,
 
-            // Tone markers map: key = `${stringIdx}-${fret}`, value = { color: string, customText?: string }
             markers: new Map(),
             history: [],
 
-            // Camera / Viewport transform state (in world coordinates)
-            // World width is normalized to 1000 units for total fretboard length
-            zoom: 1.4,       // Dynamically calibrated to fit 0F-12F on load
-            panX: 0,         // Offset in world units from left edge
+            zoom: 1.4,
+            panX: 0,
             minZoom: 1.0,
             maxZoom: 4.5,
 
-            // Computed realistic fret positions in world coordinates [0 .. WORLD_WIDTH]
             WORLD_WIDTH: 1000,
             NUT_WIDTH: 36,
-            fretPositions: [], // Array of X coordinates for fret 0 (nut) through fretCount
+            fretPositions: [],
 
-            // Interactive state
-            hoveredCell: null, // { stringIdx, fret }
+            hoveredCell: null,
             activePointers: new Map(),
             lastPinchDist: null,
             lastPanCenter: null,
@@ -439,7 +498,6 @@
             pointerDownPos: null
         };
 
-        // --- DOM Elements ---
         const canvas = document.getElementById('fretboard-canvas');
         const ctx = canvas.getContext('2d');
         const minimapCanvas = document.getElementById('minimap-canvas');
@@ -449,7 +507,6 @@
         const zoomLevelText = document.getElementById('zoom-level-text');
         const toastMsg = document.getElementById('toast-msg');
 
-        // --- Tone.js Audio Synthesizer ---
         let synth = null;
         function initAudio() {
             if (!synth) {
@@ -473,20 +530,15 @@
                 const midiNote = openMidi + fret;
                 const freq = Tone.Frequency(midiNote, "midi").toFrequency();
                 synth.triggerAttackRelease(freq, "2n");
-            } catch (e) {
-                // Ignore audio context autoplay restrictions until next user gesture
-            }
+            } catch (e) {}
         }
 
-        // --- Realistic Fret Spacing Calculation (12th Root of 2 Rule) ---
         function computeFretGeometry() {
             const N = state.fretCount;
-            // Standard guitar scale formula: d(n) = L * (1 - 2^(-n/12))
-            // Normalized so that fret N sits cleanly at WORLD_WIDTH - rightPadding
             const usableWidth = state.WORLD_WIDTH - state.NUT_WIDTH - 14;
             const maxFactor = 1 - Math.pow(2, -N / 12);
 
-            const positions = [state.NUT_WIDTH]; // Fret 0 right edge (nut)
+            const positions = [state.NUT_WIDTH];
             for (let f = 1; f <= N; f++) {
                 const factor = (1 - Math.pow(2, -f / 12)) / maxFactor;
                 positions.push(state.NUT_WIDTH + factor * usableWidth);
@@ -494,10 +546,9 @@
             state.fretPositions = positions;
         }
 
-        // Calculate exact zoom level so that Open (0F) through 12th Fret fills the viewport cleanly
         function getTwelveFretZoom() {
             const twelfthFretIdx = Math.min(12, state.fretCount);
-            const twelfthFretRightX = state.fretPositions[twelfthFretIdx] + 18; // Include slight margin after 12F wire
+            const twelfthFretRightX = state.fretPositions[twelfthFretIdx] + 18;
             return Math.max(state.minZoom, Math.min(state.maxZoom, state.WORLD_WIDTH / twelfthFretRightX));
         }
 
@@ -513,7 +564,6 @@
             }
         }
 
-        // --- History / Undo Management ---
         function saveHistory() {
             const snapshot = new Map(state.markers);
             state.history.push(snapshot);
@@ -529,7 +579,6 @@
             showToast('1つ前の状態に戻しました');
         }
 
-        // --- Toast Helper ---
         let toastTimer = null;
         function showToast(text) {
             toastMsg.textContent = text;
@@ -540,7 +589,6 @@
             }, 1800);
         }
 
-        // --- Camera / Pan & Zoom Helpers ---
         function clampPan() {
             const visibleWorldWidth = state.WORLD_WIDTH / state.zoom;
             const maxPan = Math.max(0, state.WORLD_WIDTH - visibleWorldWidth);
@@ -579,7 +627,6 @@
             }
 
             if (state.leftHanded) {
-                // Mirror coordinate space
                 targetWorldX = state.WORLD_WIDTH - targetWorldX - visibleWorldW;
             }
 
@@ -588,7 +635,6 @@
             renderAll();
         }
 
-        // --- Coordinate Conversion (Screen <-> Fretboard Cell) ---
         function getBoardVerticalBounds(cssHeight) {
             const isCompactLandscape = window.innerWidth > window.innerHeight && cssHeight < 250;
             const topMargin = isCompactLandscape ? 16 : 26;
@@ -606,19 +652,16 @@
             const numStrings = TUNINGS[state.tuningKey].midi.length;
             const stringSpacing = vBounds.height / numStrings;
 
-            // Check string index
             const relY = sy - vBounds.top;
             if (relY < -10 || relY > vBounds.height + 10) return null;
             const stringIdx = Math.max(0, Math.min(numStrings - 1, Math.floor(relY / stringSpacing)));
 
-            // Convert screen X to world X
             const visibleWorldW = state.WORLD_WIDTH / state.zoom;
             let worldX = state.panX + (sx / rect.width) * visibleWorldW;
             if (state.leftHanded) {
                 worldX = state.WORLD_WIDTH - worldX;
             }
 
-            // Determine fret number
             if (worldX < 0 || worldX > state.WORLD_WIDTH) return null;
             if (worldX <= state.NUT_WIDTH) {
                 return { stringIdx, fret: 0 };
@@ -632,7 +675,6 @@
             return { stringIdx, fret: state.fretCount };
         }
 
-        // --- Marker Manipulation ---
         function toggleOrPaintCell(stringIdx, fret) {
             if (state.activeTool === 'pan') {
                 playNote(stringIdx, fret);
@@ -646,7 +688,6 @@
 
             if (state.activeTool === 'eraser') {
                 if (state.paintSameNote) {
-                    // Erase all occurrences of this note
                     for (let s = 0; s < tuningMidi.length; s++) {
                         for (let f = 0; f <= state.fretCount; f++) {
                             if ((tuningMidi[s] + f) % 12 === targetPitchClass) {
@@ -659,7 +700,6 @@
                 }
             } else if (state.activeTool === 'paint') {
                 const existing = state.markers.get(key);
-                // If tapping the exact same color on single-note mode, toggle it off for rapid editing
                 if (!state.paintSameNote && existing && existing.color === state.selectedColor) {
                     state.markers.delete(key);
                 } else {
@@ -681,17 +721,13 @@
             renderAll();
         }
 
-        // --- Rendering Engine ---
         function resizeCanvases() {
             const dpr = window.devicePixelRatio || 1;
-
-            // Main Fretboard Canvas
             const rect = canvas.parentElement.getBoundingClientRect();
             canvas.width = rect.width * dpr;
             canvas.height = rect.height * dpr;
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-            // Minimap Canvas
             const mRect = minimapContainer.getBoundingClientRect();
             minimapCanvas.width = mRect.width * dpr;
             minimapCanvas.height = mRect.height * dpr;
@@ -718,7 +754,6 @@
             const numStrings = tuningMidi.length;
             const stringSpacing = vBounds.height / numStrings;
 
-            // 1. Draw Fretboard Wood Surface
             const neckStartX = worldToScreenX(state.NUT_WIDTH, W);
             const neckEndX = worldToScreenX(state.fretPositions[state.fretCount], W);
             const boardLeft = Math.min(neckStartX, neckEndX);
@@ -730,26 +765,22 @@
             ctx.fillStyle = woodGrad;
             ctx.fillRect(boardLeft, vBounds.top, boardWidth, vBounds.height);
 
-            // Subtle fretboard binding / border
             ctx.strokeStyle = 'rgba(255,255,255,0.12)';
             ctx.lineWidth = 1.5;
             ctx.strokeRect(boardLeft, vBounds.top, boardWidth, vBounds.height);
 
-            // 2. Draw Nut (Fret 0 Area)
             const nutOuterX = worldToScreenX(0, W);
             const nutLeft = Math.min(nutOuterX, neckStartX);
             const nutWidth = Math.abs(neckStartX - nutOuterX);
 
-            ctx.fillStyle = '#1e293b'; // Headstock transition background
+            ctx.fillStyle = '#1e293b';
             ctx.fillRect(nutLeft, vBounds.top, nutWidth, vBounds.height);
 
-            // Bone/Ivory Nut Bar
             const boneWidth = Math.max(5, nutWidth * 0.25);
             const boneX = state.leftHanded ? nutLeft : (neckStartX - boneWidth);
             ctx.fillStyle = theme.nut;
             ctx.fillRect(boneX, vBounds.top - 1, boneWidth, vBounds.height + 2);
 
-            // 3. Draw Fret Wires & Fret Numbers
             const singleInlays = [3, 5, 7, 9, 15, 17, 19, 21];
             const doubleInlays = [12, 24];
 
@@ -759,7 +790,6 @@
                 const cellCenterX = (xPrev + xCurr) / 2;
                 const cellWidth = Math.abs(xCurr - xPrev);
 
-                // Position Inlay Dots (Pearl/Black dots)
                 if (singleInlays.includes(f)) {
                     ctx.beginPath();
                     const dotRadius = Math.min(8, Math.max(4, cellWidth * 0.16));
@@ -778,7 +808,6 @@
                     ctx.fill();
                 }
 
-                // Metallic Fret Wire
                 ctx.beginPath();
                 ctx.moveTo(xCurr, vBounds.top);
                 ctx.lineTo(xCurr, vBounds.bottom);
@@ -793,7 +822,6 @@
                 ctx.lineWidth = 2;
                 ctx.stroke();
 
-                // Fret Number Label above board
                 if (cellWidth > 14 || [1, 3, 5, 7, 9, 12, 15, 17, 19, 21, 24].includes(f)) {
                     const isMarkerFret = singleInlays.includes(f) || doubleInlays.includes(f);
                     ctx.fillStyle = isMarkerFret ? '#fbbf24' : '#94a3b8';
@@ -804,22 +832,18 @@
                 }
             }
 
-            // "0" Label above Nut
             ctx.fillStyle = '#94a3b8';
             ctx.font = 'bold 10px Inter, sans-serif';
             ctx.textAlign = 'center';
             ctx.fillText('0', (nutOuterX + neckStartX) / 2, vBounds.top - 6);
 
-            // 4. Draw Guitar Strings (Realistic Gauge Thickness)
             const fullLeft = Math.min(nutOuterX, neckEndX);
             const fullRight = Math.max(nutOuterX, neckEndX);
 
             for (let s = 0; s < numStrings; s++) {
                 const y = vBounds.top + stringSpacing * (s + 0.5);
-                // Thicker gauge for lower strings
                 const gauge = 1.1 + (s / (numStrings - 1)) * 2.1;
 
-                // String drop shadow
                 ctx.beginPath();
                 ctx.moveTo(fullLeft, y + 1.5);
                 ctx.lineTo(fullRight, y + 1.5);
@@ -827,7 +851,6 @@
                 ctx.lineWidth = gauge;
                 ctx.stroke();
 
-                // Metallic string color (wound bronze/nickel look on lower strings)
                 ctx.beginPath();
                 ctx.moveTo(fullLeft, y);
                 ctx.lineTo(fullRight, y);
@@ -836,7 +859,6 @@
                 ctx.stroke();
             }
 
-            // 5. Draw Tone Markers (Colored Circles + Note/Degree Text)
             for (let s = 0; s < numStrings; s++) {
                 const y = vBounds.top + stringSpacing * (s + 0.5);
                 const openMidi = tuningMidi[s];
@@ -853,16 +875,13 @@
                     const cx = (xLeft + xRight) / 2;
                     const cellW = Math.abs(xRight - xLeft);
 
-                    // Skip off-screen markers for performance
                     if (cx < -30 || cx > W + 30) continue;
 
-                    // Adaptive radius so high frets never overlap awkwardly
                     const maxRadiusByHeight = stringSpacing * 0.41;
                     const maxRadiusByWidth = Math.max(8, cellW * 0.43);
                     const radius = Math.min(16, maxRadiusByHeight, maxRadiusByWidth);
 
                     if (marker) {
-                        // Outer glow/shadow
                         ctx.beginPath();
                         ctx.arc(cx, y, radius, 0, Math.PI * 2);
                         ctx.fillStyle = marker.color;
@@ -872,12 +891,10 @@
                         ctx.fill();
                         ctx.shadowColor = 'transparent';
 
-                        // Crisp inner ring
                         ctx.lineWidth = 1.5;
                         ctx.strokeStyle = 'rgba(255,255,255,0.85)';
                         ctx.stroke();
 
-                        // Note Name or Interval Degree Label
                         if (state.labelMode !== 'none' && radius >= 8) {
                             const pitchClass = (openMidi + f) % 12;
                             let labelText = '';
@@ -888,7 +905,6 @@
                                 labelText = DEGREE_NAMES[interval];
                             }
 
-                            // Choose high contrast text color
                             const isLightBg = ['#f59e0b', '#06b6d4', '#f8fafc'].includes(marker.color);
                             ctx.fillStyle = isLightBg ? '#0f172a' : '#ffffff';
                             const fontSize = Math.max(8.5, Math.min(12, radius * 0.85));
@@ -898,7 +914,6 @@
                             ctx.fillText(labelText, cx, y + 0.5);
                         }
                     } else if (isHovered && state.activeTool === 'paint') {
-                        // Ghost preview circle on hover
                         ctx.beginPath();
                         ctx.arc(cx, y, radius, 0, Math.PI * 2);
                         ctx.fillStyle = state.selectedColor + '66';
@@ -914,7 +929,6 @@
             const H = rect.height;
             minimapCtx.clearRect(0, 0, W, H);
 
-            // Draw mini fret lines
             minimapCtx.strokeStyle = '#334155';
             minimapCtx.lineWidth = 1;
             for (let f = 0; f <= state.fretCount; f++) {
@@ -927,7 +941,6 @@
                 minimapCtx.stroke();
             }
 
-            // Draw mini colored dots for existing markers
             const numStrings = TUNINGS[state.tuningKey].midi.length;
             state.markers.forEach((marker, key) => {
                 const [sStr, fStr] = key.split('-');
@@ -948,7 +961,6 @@
                 minimapCtx.fill();
             });
 
-            // Update Viewport Indicator Box
             const visibleRatio = 1 / state.zoom;
             const leftRatio = state.panX / state.WORLD_WIDTH;
             minimapViewport.style.left = `${leftRatio * 100}%`;
@@ -960,7 +972,6 @@
             renderMinimap();
         }
 
-        // --- Pointer & Multi-Touch Gesture Handlers (Tap, Pinch-Zoom, Slide-Pan) ---
         function getPointerDistance(p1, p2) {
             return Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
         }
@@ -995,7 +1006,6 @@
 
             const rect = canvas.getBoundingClientRect();
 
-            // 2-Finger Pinch Zoom & Slide
             if (state.activePointers.size === 2) {
                 const pts = Array.from(state.activePointers.values());
                 const newDist = getPointerDistance(pts[0], pts[1]);
@@ -1022,7 +1032,6 @@
                 return;
             }
 
-            // 1-Finger Drag (Slide Pan if in 'pan' mode or dragged beyond threshold)
             if (state.activePointers.size === 1 && state.pointerDownPos) {
                 const moveDist = Math.hypot(e.clientX - state.pointerDownPos.x, e.clientY - state.pointerDownPos.y);
                 if (moveDist > 8 || state.activeTool === 'pan') {
@@ -1038,7 +1047,6 @@
                 }
             }
 
-            // Hover preview for desktop mouse
             if (e.pointerType === 'mouse' && state.activePointers.size === 0) {
                 state.hoveredCell = screenToCell(e.clientX, e.clientY);
                 renderMainFretboard();
@@ -1075,7 +1083,6 @@
             renderMainFretboard();
         });
 
-        // Mouse Wheel Zoom & Horizontal Trackpad Scroll
         canvas.addEventListener('wheel', (e) => {
             e.preventDefault();
             const rect = canvas.getBoundingClientRect();
@@ -1091,7 +1098,6 @@
             }
         }, { passive: false });
 
-        // Minimap Touch/Click Scrubbing
         let isScrubbingMinimap = false;
         function scrubMinimap(clientX) {
             const rect = minimapContainer.getBoundingClientRect();
@@ -1114,9 +1120,7 @@
             isScrubbingMinimap = false;
         });
 
-        // --- UI Controls Initialization ---
         function initUI() {
-            // 1. Build Color Palette Buttons
             const paletteEl = document.getElementById('color-palette');
             PALETTE.forEach((c, idx) => {
                 const btn = document.createElement('button');
@@ -1136,7 +1140,6 @@
                 paletteEl.appendChild(btn);
             });
 
-            // 2. Tool Selection (Paint / Eraser / Pan)
             const toolEraserBtn = document.getElementById('tool-eraser');
             const toolPanBtn = document.getElementById('tool-pan');
             const statusBadge = document.getElementById('status-badge');
@@ -1160,7 +1163,6 @@
                 setActiveTool(state.activeTool === 'pan' ? 'paint' : 'pan');
             });
 
-            // 3. Same-Note Batch Paint Toggle
             const btnSameNote = document.getElementById('btn-paint-same-note');
             const sameNoteLabel = document.getElementById('same-note-toggle');
             btnSameNote.addEventListener('click', () => {
@@ -1170,7 +1172,6 @@
                 showToast(state.paintSameNote ? '同音一括塗り: ON (同じ音名を全フレット一括編集)' : '同音一括塗り: OFF');
             });
 
-            // 4. Undo & Clear All
             document.getElementById('btn-undo').addEventListener('click', undo);
             document.getElementById('btn-clear-all').addEventListener('click', () => {
                 if (state.markers.size === 0) return;
@@ -1180,7 +1181,6 @@
                 showToast('指板のマーカーをすべて消去しました');
             });
 
-            // 5. Header Controls (Sound, Label Mode, Flip, Reset View)
             document.getElementById('btn-sound').addEventListener('click', () => {
                 state.soundEnabled = !state.soundEnabled;
                 document.getElementById('icon-sound-on').classList.toggle('hidden', !state.soundEnabled);
@@ -1216,8 +1216,6 @@
                 fitTwelveFretsView(true);
             });
 
-            // Toggle bottom tool deck (auto-collapses in landscape for full fretboard view, expands on tab tap)
-            const bottomDeck = document.getElementById('bottom-deck');
             const deckPanels = document.getElementById('deck-panels');
             const deckToggleIcon = document.getElementById('deck-toggle-icon');
             const deckToggleLabel = document.getElementById('deck-toggle-label');
@@ -1235,7 +1233,6 @@
                 setDeckCollapsed(!isDeckCollapsed);
             });
 
-            // Auto-adjust deck visibility when rotating between portrait & landscape
             function syncDeckWithOrientation() {
                 const isMobileLandscape = window.innerWidth > window.innerHeight && window.innerHeight <= 540;
                 setDeckCollapsed(isMobileLandscape);
@@ -1243,7 +1240,6 @@
             window.addEventListener('orientationchange', () => setTimeout(syncDeckWithOrientation, 120));
             syncDeckWithOrientation();
 
-            // 6. Zoom Buttons & Quick Fret Jump Pills
             document.getElementById('btn-zoom-in').addEventListener('click', () => setZoom(state.zoom * 1.25, 0.5));
             document.getElementById('btn-zoom-out').addEventListener('click', () => setZoom(state.zoom * 0.8, 0.5));
 
@@ -1254,7 +1250,6 @@
                 });
             });
 
-            // 7. Bottom Tabs Switching
             document.querySelectorAll('.tab-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
                     if (isDeckCollapsed) {
@@ -1273,7 +1268,6 @@
                 });
             });
 
-            // 8. Scale & Chord Auto-Generator
             document.getElementById('btn-apply-preset').addEventListener('click', () => {
                 const root = parseInt(document.getElementById('preset-root').value, 10);
                 const scaleKey = document.getElementById('preset-type').value;
@@ -1301,7 +1295,6 @@
                 showToast(`${rootName} のスケール/コードトーンを表示しました`);
             });
 
-            // 9. Board & Tuning Settings
             document.getElementById('setting-tuning').addEventListener('change', (e) => {
                 state.tuningKey = e.target.value;
                 renderAll();
@@ -1319,7 +1312,6 @@
                 renderAll();
             });
 
-            // Export PNG Image
             document.getElementById('btn-export-png').addEventListener('click', () => {
                 const link = document.createElement('a');
                 link.download = `fretboard-${Date.now()}.png`;
@@ -1329,7 +1321,6 @@
             });
         }
 
-        // --- Bootstrap ---
         window.addEventListener('resize', resizeCanvases);
         window.addEventListener('load', () => {
             computeFretGeometry();
@@ -1337,7 +1328,6 @@
             resizeCanvases();
             fitTwelveFretsView(false);
 
-            // Pre-populate A Minor Pentatonic on first load so the user sees an immediate rich example
             const defaultIntervals = SCALES.minor_pentatonic;
             const tuningMidi = TUNINGS.standard.midi;
             for (let s = 0; s < tuningMidi.length; s++) {
