@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Guitar Fretboard Tone Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tone.js for realistic guitar audio synthesis -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        /* Custom scrollbar hiding for sleek mobile UI */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        canvas {
+            touch-action: none; /* Prevent default browser pinch/scroll on canvas so we can handle custom gestures */
+        }
+        /* Landscape mobile optimization: compact header/footer & collapsible deck so fretboard gets maximum vertical space */
+        @media (orientation: landscape) and (max-height: 540px) {
+            .landscape-compact-header {
+                padding-top: 0.2rem;
+                padding-bottom: 0.2rem;
+            }
+            .landscape-compact-bar {
+                padding-top: 0.15rem;
+                padding-bottom: 0.15rem;
+            }
+            .landscape-compact-tab {
+                padding-top: 0.25rem;
+                padding-bottom: 0.25rem;
+            }
+            .landscape-compact-panel {
+                padding: 0.3rem 0.65rem;
+                gap: 0.3rem;
+            }
+            #bottom-deck.landscape-collapsed #deck-panels {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-dvh w-screen overflow-hidden flex flex-col">
+
+    <!-- Top Header & Quick Controls -->
+    <header class="landscape-compact-header bg-slate-900 border-b border-slate-800 px-3 py-2 flex items-center justify-between shrink-0 z-20 shadow-md">
+        <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-sm font-bold tracking-tight text-slate-100 leading-none">Fretboard Studio</h1>
+                <span id="status-badge" class="text-[10px] text-amber-400 font-medium">Custom Mode</span>
+            </div>
+        </div>
+
+        <!-- View & Audio Controls -->
+        <div class="flex items-center gap-1.5">
+            <!-- Sound Toggle -->
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition active:scale-95" title="サウンドON/OFF">
+                <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                </svg>
+                <svg id="icon-sound-off" class="w-4 h-4 hidden text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
+                </svg>
+            </button>
+
+            <!-- Label Mode Toggle (Note Name / Interval / Off) -->
+            <button id="btn-label-mode" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition active:scale-95">
+                音名 (C/D)
+            </button>
+
+            <!-- Left-Handed / Mirror Toggle -->
+            <button id="btn-flip" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition active:scale-95" title="レフティ反転">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
+                </svg>
+            </button>
+
+            <!-- Reset View Button -->
+            <button id="btn-reset-view" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition active:scale-95" title="表示リセット">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Fret Navigator / Minimap & Zoom Controls Bar -->
+    <div class="landscape-compact-bar bg-slate-900/90 border-b border-slate-800 px-3 py-1.5 flex items-center gap-2 shrink-0 z-10">
+        <!-- Zoom Out -->
+        <button id="btn-zoom-out" class="w-7 h-7 rounded-md bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 border border-slate-700 active:scale-95 shrink-0 font-bold">
+            -
+        </button>
+
+        <!-- Fret Position Slider / Minimap -->
+        <div class="relative flex-1 h-7 bg-slate-950 rounded-md border border-slate-800 overflow-hidden flex items-center" id="minimap-container">
+            <canvas id="minimap-canvas" class="w-full h-full block"></canvas>
+            <!-- Viewport Indicator Box -->
+            <div id="minimap-viewport" class="absolute top-0 bottom-0 border-2 border-amber-400 bg-amber-400/15 rounded-sm pointer-events-none transition-all duration-75"></div>
+        </div>
+
+        <!-- Zoom In -->
+        <button id="btn-zoom-in" class="w-7 h-7 rounded-md bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-200 border border-slate-700 active:scale-95 shrink-0 font-bold">
+            +
+        </button>
+
+        <!-- Zoom Percentage Badge -->
+        <span id="zoom-level-text" class="text-[11px] font-mono text-slate-400 w-10 text-right shrink-0">100%</span>
+    </div>
+
+    <!-- Main Interactive Fretboard Canvas Area -->
+    <main class="relative flex-1 min-h-0 w-full bg-slate-950 overflow-hidden flex flex-col justify-center" id="canvas-wrapper">
+        <canvas id="fretboard-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+
+        <!-- Floating Quick Hint / Toast Notification -->
+        <div id="toast-msg" class="absolute top-3 left-1/2 -translate-x-1/2 bg-slate-800/95 text-slate-100 text-xs px-3.5 py-1.5 rounded-full border border-slate-700 shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-30 whitespace-nowrap">
+            メッセージ
+        </div>
+
+        <!-- Floating Quick Fret Jump Pills (0F, 3F, 5F, 7F, 9F, 12F, 15F, 17F, 21F) -->
+        <div id="jump-pills-bar" class="absolute bottom-1.5 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-slate-900/85 backdrop-blur-sm px-2 py-0.5 rounded-full border border-slate-800/80 shadow-lg max-w-[95vw] overflow-x-auto no-scrollbar">
+            <span class="text-[10px] text-slate-400 px-1 font-semibold">移動:</span>
+            <button data-jump="0" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">Open</button>
+            <button data-jump="3" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">3F</button>
+            <button data-jump="5" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">5F</button>
+            <button data-jump="7" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">7F</button>
+            <button data-jump="9" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">9F</button>
+            <button data-jump="12" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">12F</button>
+            <button data-jump="15" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">15F</button>
+            <button data-jump="19" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">19F</button>
+        </div>
+    </main>
+
+    <!-- Bottom Control Deck (Tabs for Paint/Tools, Scale/Chord Generator, Tuning/Board Settings) -->
+    <footer id="bottom-deck" class="bg-slate-900 border-t border-slate-800 shrink-0 z-20 flex flex-col">
+        <!-- Tab Navigation -->
+        <div class="flex border-b border-slate-800 text-xs font-semibold items-center">
+            <button data-tab="paint" class="landscape-compact-tab tab-btn flex-1 py-2 text-center border-b-2 border-amber-500 text-amber-400 bg-slate-800/40 transition">
+                🎨 ペイント・編集
+            </button>
+            <button data-tab="presets" class="landscape-compact-tab tab-btn flex-1 py-2 text-center border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
+                🎼 スケール・コード
+            </button>
+            <button data-tab="settings" class="landscape-compact-tab tab-btn flex-1 py-2 text-center border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
+                ⚙️ 指板・チューニング
+            </button>
+            <!-- Collapse/Expand Button (especially useful in landscape mode) -->
+            <button id="btn-toggle-deck" class="px-3 py-1.5 text-slate-300 hover:text-amber-400 border-l border-slate-800 flex items-center gap-1 text-[11px] shrink-0" title="ツールパネルの開閉">
+                <span id="deck-toggle-icon">▼</span>
+                <span id="deck-toggle-label" class="hidden sm:inline">隠す</span>
+            </button>
+        </div>
+
+        <div id="deck-panels">
+        <!-- Tab 1: Paint & Edit Tools -->
+        <div id="tab-paint" class="landscape-compact-panel tab-panel p-2.5 flex flex-col gap-2.5">
+            <!-- Color Palette & Eraser Row -->
+            <div class="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                <div class="flex items-center gap-2" id="color-palette">
+                    <!-- Colors injected via JS -->
+                </div>
+
+                <!-- Eraser & Pan Mode Buttons -->
+                <div class="flex items-center gap-1.5 shrink-0 pl-2 border-l border-slate-700">
+                    <button id="tool-eraser" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1 transition active:scale-95">
+                        <span>🧽</span> 消去
+                    </button>
+                    <button id="tool-pan" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1 transition active:scale-95">
+                        <span>✋</span> スライド
+                    </button>
+                </div>
+            </div>
+
+            <!-- Batch Actions Row -->
+            <div class="flex items-center justify-between gap-1.5 text-xs">
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-paint-same-note" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition active:scale-95">
+                        ✨ 同音一括塗り: <span id="same-note-toggle" class="font-bold text-slate-400">OFF</span>
+                    </button>
+                    <button id="btn-undo" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition active:scale-95 disabled:opacity-40">
+                        ↩️ 戻す
+                    </button>
+                </div>
+                <button id="btn-clear-all" class="px-3 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800/70 text-rose-200 font-medium transition active:scale-95">
+                    🗑️ 全消去
+                </button>
+            </div>
+        </div>
+
+        <!-- Tab 2: Scale & Chord Auto-Mapper -->
+        <div id="tab-presets" class="landscape-compact-panel tab-panel hidden p-2.5 flex flex-col gap-2">
+            <div class="grid grid-cols-3 gap-2">
+                <!-- Root Note Selector -->
+                <div>
+                    <label class="block text-[10px] text-slate-400 mb-0.5">ルート音 (Root)</label>
+                    <select id="preset-root" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-500">
+                        <option value="0">C</option>
+                        <option value="1">C# / Db</option>
+                        <option value="2">D</option>
+                        <option value="3">D# / Eb</option>
+                        <option value="4">E</option>
+                        <option value="5">F</option>
+                        <option value="6">F# / Gb</option>
+                        <option value="7">G</option>
+                        <option value="8">G# / Ab</option>
+                        <option value="9" selected>A</option>
+                        <option value="10">A# / Bb</option>
+                        <option value="11">B</option>
+                    </select>
+                </div>
+
+                <!-- Scale / Arpeggio Type Selector -->
+                <div class="col-span-2">
+                    <label class="block text-[10px] text-slate-400 mb-0.5">スケール / コードトーン</label>
+                    <select id="preset-type" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-500">
+                        <optgroup label="ペンタトニック / ブルース">
+                            <option value="minor_pentatonic" selected>マイナー・ペンタトニック (1, b3, 4, 5, b7)</option>
+                            <option value="major_pentatonic">メジャー・ペンタトニック (1, 2, 3, 5, 6)</option>
+                            <option value="blues">ブルース・スケール (1, b3, 4, b5, 5, b7)</option>
+                        </optgroup>
+                        <optgroup label="チャーチモード / 基本スケール">
+                            <option value="major">メジャー / イオニアン (1, 2, 3, 4, 5, 6, 7)</option>
+                            <option value="natural_minor">ナチュラル・マイナー / エオリアン</option>
+                            <option value="dorian">ドリアン (1, 2, b3, 4, 5, 6, b7)</option>
+                            <option value="mixolydian">ミクソリディアン (1, 2, 3, 4, 5, 6, b7)</option>
+                            <option value="harmonic_minor">ハーモニック・マイナー</option>
+                        </optgroup>
+                        <optgroup label="コードトーン (アルペジオ)">
+                            <option value="maj7">メジャー7th (1, 3, 5, 7)</option>
+                            <option value="min7">マイナー7th (1, b3, 5, b7)</option>
+                            <option value="dom7">ドミナント7th (1, 3, 5, b7)</option>
+                            <option value="m7b5">マイナー7th b5 (1, b3, b5, b7)</option>
+                        </optgroup>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+                <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                    <input type="checkbox" id="preset-color-by-degree" checked class="rounded bg-slate-800 border-slate-600 text-amber-500 focus:ring-0">
+                    <span>度数ごとに自動色分け (R=赤, 3rd=青, 5th=緑...)</span>
+                </label>
+                <button id="btn-apply-preset" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow transition active:scale-95 shrink-0">
+                    指板に表示
+                </button>
+            </div>
+        </div>
+
+        <!-- Tab 3: Fretboard & Tuning Settings -->
+        <div id="tab-settings" class="landscape-compact-panel tab-panel hidden p-2.5 flex flex-col gap-2 text-xs">
+            <div class="grid grid-cols-3 gap-2">
+                <!-- Tuning Preset -->
+                <div>
+                    <label class="block text-[10px] text-slate-400 mb-0.5">チューニング</label>
+                    <select id="setting-tuning" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100">
+                        <option value="standard" selected>レギュラー (EADGBE)</option>
+                        <option value="drop_d">ドロップD (DADGBE)</option>
+                        <option value="half_down">半音下げ (Eb Ab Db Gb Bb Eb)</option>
+                        <option value="open_g">オープンG (DGDGBD)</option>
+                        <option value="dadgad">DADGAD</option>
+                        <option value="7string">7弦レギュラー (BEADGBE)</option>
+                    </select>
+                </div>
+
+                <!-- Fret Count -->
+                <div>
+                    <label class="block text-[10px] text-slate-400 mb-0.5">フレット数</label>
+                    <select id="setting-frets" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100">
+                        <option value="21">21 フレット</option>
+                        <option value="22" selected>22 フレット</option>
+                        <option value="24">24 フレット</option>
+                    </select>
+                </div>
+
+                <!-- Wood Theme -->
+                <div>
+                    <label class="block text-[10px] text-slate-400 mb-0.5">指板材カラー</label>
+                    <select id="setting-wood" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100">
+                        <option value="rosewood" selected>ローズウッド</option>
+                        <option value="maple">メイプル</option>
+                        <option value="ebony">エボニー (黒檀)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="text-[11px] text-slate-400 flex items-center justify-between pt-0.5">
+                <span>💡 2本指ピンチでズーム・ドラッグでスライド移動できます</span>
+                <button id="btn-export-png" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium">
+                    📷 画像保存
+                </button>
+            </div>
+        </div>
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * Guitar Fretboard Tone Studio
+         * Realistic 12th-root-of-2 fret spacing, multi-touch zoom & pan,
+         * custom tone color mapping, scale/chord generator, and Tone.js plucked audio.
+         */
+
+        // --- Musical Constants ---
+        const NOTE_NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        const DEGREE_NAMES = ['R', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
+
+        const TUNINGS = {
+            standard: { name: 'Standard', midi: [64, 59, 55, 50, 45, 40] }, // High E4 down to Low E2
+            drop_d:   { name: 'Drop D',   midi: [64, 59, 55, 50, 45, 38] },
+            half_down:{ name: 'Eb Std',   midi: [63, 58, 54, 49, 44, 39] },
+            open_g:   { name: 'Open G',   midi: [62, 59, 55, 50, 43, 38] },
+            dadgad:   { name: 'DADGAD',   midi: [62, 57, 55, 50, 45, 38] },
+            '7string':{ name: '7-String', midi: [64, 59, 55, 50, 45, 40, 35] }
+        };
+
+        const SCALES = {
+            minor_pentatonic: [0, 3, 5, 7, 10],
+            major_pentatonic: [0, 2, 4, 7, 9],
+            blues:            [0, 3, 5, 6, 7, 10],
+            major:            [0, 2, 4, 5, 7, 9, 11],
+            natural_minor:    [0, 2, 3, 5, 7, 8, 10],
+            dorian:           [0, 2, 3, 5, 7, 9, 10],
+            mixolydian:       [0, 2, 4, 5, 7, 9, 10],
+            harmonic_minor:   [0, 2, 3, 5, 7, 8, 11],
+            maj7:             [0, 4, 7, 11],
+            min7:             [0, 3, 7, 10],
+            dom7:             [0, 4, 7, 10],
+            m7b5:             [0, 3, 6, 10]
+        };
+
+        const PALETTE = [
+            { id: 'red',    hex: '#ef4444', text: '#ffffff', label: 'Root/赤' },
+            { id: 'orange', hex: '#f97316', text: '#ffffff', label: '橙' },
+            { id: 'amber',  hex: '#f59e0b', text: '#0f172a', label: '黄' },
+            { id: 'emerald',hex: '#10b981', text: '#ffffff', label: '緑' },
+            { id: 'cyan',   hex: '#06b6d4', text: '#0f172a', label: '水色' },
+            { id: 'blue',   hex: '#3b82f6', text: '#ffffff', label: '青' },
+            { id: 'purple', hex: '#a855f7', text: '#ffffff', label: '紫' },
+            { id: 'pink',   hex: '#ec4899', text: '#ffffff', label: '桃' },
+            { id: 'white',  hex: '#f8fafc', text: '#0f172a', label: '白' }
+        ];
+
+        // Degree-to-Color mapping for automatic scale/chord coloring
+        const DEGREE_COLORS = {
+            0:  '#ef4444', // Root: Red
+            1:  '#a855f7', // b2: Purple
+            2:  '#f59e0b', // 2: Amber
+            3:  '#06b6d4', // b3: Cyan
+            4:  '#3b82f6', // 3: Blue
+            5:  '#f97316', // 4: Orange
+            6:  '#ec4899', // b5: Pink
+            7:  '#10b981', // 5: Emerald
+            8:  '#a855f7', // b6: Purple
+            9:  '#f59e0b', // 6: Amber
+            10: '#06b6d4', // b7: Cyan
+            11: '#3b82f6'  // 7: Blue
+        };
+
+        const WOOD_THEMES = {
+            rosewood: {
+                bgTop: '#3e2723',
+                bgBottom: '#261613',
+                nut: '#f5f5f4',
+                inlay: 'rgba(245, 245, 244, 0.72)',
+                fretWire: '#cbd5e1',
+                fretShadow: '#0f172a'
+            },
+            maple: {
+                bgTop: '#eab676',
+                bgBottom: '#d49a55',
+                nut: '#fefce8',
+                inlay: 'rgba(30, 41, 59, 0.75)',
+                fretWire: '#e2e8f0',
+                fretShadow: '#78350f'
+            },
+            ebony: {
+                bgTop: '#1e1b18',
+                bgBottom: '#0f0e0d',
+                nut: '#fafaf9',
+                inlay: 'rgba(248, 250, 252, 0.8)',
+                fretWire: '#e2e8f0',
+                fretShadow: '#000000'
+            }
+        };
+
+        // --- Application State ---
+        const state = {
+            tuningKey: 'standard',
+            fretCount: 22,
+            woodTheme: 'rosewood',
+            leftHanded: false,
+            labelMode: 'note', // 'note' | 'degree' | 'none'
+            rootNote: 9, // Default A
+            soundEnabled: true,
+
+            // Tool state
+            activeTool: 'paint', // 'paint' | 'eraser' | 'pan'
+            selectedColor: PALETTE[0].hex,
+            paintSameNote: false,
+
+            // Tone markers map: key = `${stringIdx}-${fret}`, value = { color: string, customText?: string }
+            markers: new Map(),
+            history: [],
+
+            // Camera / Viewport transform state (in world coordinates)
+            // World width is normalized to 1000 units for total fretboard length
+            zoom: 1.4,       // Dynamically calibrated to fit 0F-12F on load
+            panX: 0,         // Offset in world units from left edge
+            minZoom: 1.0,
+            maxZoom: 4.5,
+
+            // Computed realistic fret positions in world coordinates [0 .. WORLD_WIDTH]
+            WORLD_WIDTH: 1000,
+            NUT_WIDTH: 36,
+            fretPositions: [], // Array of X coordinates for fret 0 (nut) through fretCount
+
+            // Interactive state
+            hoveredCell: null, // { stringIdx, fret }
+            activePointers: new Map(),
+            lastPinchDist: null,
+            lastPanCenter: null,
+            isDraggingGesture: false,
+            pointerDownPos: null
+        };
+
+        // --- DOM Elements ---
+        const canvas = document.getElementById('fretboard-canvas');
+        const ctx = canvas.getContext('2d');
+        const minimapCanvas = document.getElementById('minimap-canvas');
+        const minimapCtx = minimapCanvas.getContext('2d');
+        const minimapViewport = document.getElementById('minimap-viewport');
+        const minimapContainer = document.getElementById('minimap-container');
+        const zoomLevelText = document.getElementById('zoom-level-text');
+        const toastMsg = document.getElementById('toast-msg');
+
+        // --- Tone.js Audio Synthesizer ---
+        let synth = null;
+        function initAudio() {
+            if (!synth) {
+                synth = new Tone.PolySynth(Tone.PluckSynth, {
+                    attackNoise: 1.2,
+                    dampening: 4200,
+                    resonance: 0.96
+                }).toDestination();
+                synth.volume.value = -4;
+            }
+            if (Tone.context.state !== 'running') {
+                Tone.start();
+            }
+        }
+
+        function playNote(stringIdx, fret) {
+            if (!state.soundEnabled) return;
+            try {
+                initAudio();
+                const openMidi = TUNINGS[state.tuningKey].midi[stringIdx];
+                const midiNote = openMidi + fret;
+                const freq = Tone.Frequency(midiNote, "midi").toFrequency();
+                synth.triggerAttackRelease(freq, "2n");
+            } catch (e) {
+                // Ignore audio context autoplay restrictions until next user gesture
+            }
+        }
+
+        // --- Realistic Fret Spacing Calculation (12th Root of 2 Rule) ---
+        function computeFretGeometry() {
+            const N = state.fretCount;
+            // Standard guitar scale formula: d(n) = L * (1 - 2^(-n/12))
+            // Normalized so that fret N sits cleanly at WORLD_WIDTH - rightPadding
+            const usableWidth = state.WORLD_WIDTH - state.NUT_WIDTH - 14;
+            const maxFactor = 1 - Math.pow(2, -N / 12);
+
+            const positions = [state.NUT_WIDTH]; // Fret 0 right edge (nut)
+            for (let f = 1; f <= N; f++) {
+                const factor = (1 - Math.pow(2, -f / 12)) / maxFactor;
+                positions.push(state.NUT_WIDTH + factor * usableWidth);
+            }
+            state.fretPositions = positions;
+        }
+
+        // Calculate exact zoom level so that Open (0F) through 12th Fret fills the viewport cleanly
+        function getTwelveFretZoom() {
+            const twelfthFretIdx = Math.min(12, state.fretCount);
+            const twelfthFretRightX = state.fretPositions[twelfthFretIdx] + 18; // Include slight margin after 12F wire
+            return Math.max(state.minZoom, Math.min(state.maxZoom, state.WORLD_WIDTH / twelfthFretRightX));
+        }
+
+        function fitTwelveFretsView(showFeedback = false) {
+            state.zoom = getTwelveFretZoom();
+            const visibleWorldW = state.WORLD_WIDTH / state.zoom;
+            state.panX = state.leftHanded ? Math.max(0, state.WORLD_WIDTH - visibleWorldW) : 0;
+            clampPan();
+            zoomLevelText.textContent = `${Math.round(state.zoom * 100)}%`;
+            renderAll();
+            if (showFeedback) {
+                showToast('0〜12フレット表示にリセットしました');
+            }
+        }
+
+        // --- History / Undo Management ---
+        function saveHistory() {
+            const snapshot = new Map(state.markers);
+            state.history.push(snapshot);
+            if (state.history.length > 30) state.history.shift();
+            document.getElementById('btn-undo').disabled = state.history.length === 0;
+        }
+
+        function undo() {
+            if (state.history.length === 0) return;
+            state.markers = state.history.pop();
+            document.getElementById('btn-undo').disabled = state.history.length === 0;
+            renderAll();
+            showToast('1つ前の状態に戻しました');
+        }
+
+        // --- Toast Helper ---
+        let toastTimer = null;
+        function showToast(text) {
+            toastMsg.textContent = text;
+            toastMsg.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastMsg.classList.add('opacity-0');
+            }, 1800);
+        }
+
+        // --- Camera / Pan & Zoom Helpers ---
+        function clampPan() {
+            const visibleWorldWidth = state.WORLD_WIDTH / state.zoom;
+            const maxPan = Math.max(0, state.WORLD_WIDTH - visibleWorldWidth);
+            state.panX = Math.max(0, Math.min(maxPan, state.panX));
+        }
+
+        function setZoom(newZoom, centerScreenRatio = 0.5) {
+            const oldZoom = state.zoom;
+            const clampedZoom = Math.max(state.minZoom, Math.min(state.maxZoom, newZoom));
+            if (clampedZoom === oldZoom) return;
+
+            const oldVisibleW = state.WORLD_WIDTH / oldZoom;
+            const worldFocusX = state.panX + oldVisibleW * centerScreenRatio;
+
+            state.zoom = clampedZoom;
+            const newVisibleW = state.WORLD_WIDTH / state.zoom;
+            state.panX = worldFocusX - newVisibleW * centerScreenRatio;
+            clampPan();
+
+            zoomLevelText.textContent = `${Math.round(state.zoom * 100)}%`;
+            renderAll();
+        }
+
+        function jumpToFret(fretNum) {
+            const visibleWorldW = state.WORLD_WIDTH / state.zoom;
+            let targetWorldX = 0;
+
+            if (fretNum === 0) {
+                targetWorldX = 0;
+            } else {
+                const idx = Math.min(fretNum, state.fretCount);
+                const fretLeft = state.fretPositions[idx - 1];
+                const fretRight = state.fretPositions[idx];
+                const centerFret = (fretLeft + fretRight) / 2;
+                targetWorldX = centerFret - visibleWorldW * 0.35;
+            }
+
+            if (state.leftHanded) {
+                // Mirror coordinate space
+                targetWorldX = state.WORLD_WIDTH - targetWorldX - visibleWorldW;
+            }
+
+            state.panX = targetWorldX;
+            clampPan();
+            renderAll();
+        }
+
+        // --- Coordinate Conversion (Screen <-> Fretboard Cell) ---
+        function getBoardVerticalBounds(cssHeight) {
+            const isCompactLandscape = window.innerWidth > window.innerHeight && cssHeight < 250;
+            const topMargin = isCompactLandscape ? 16 : 26;
+            const bottomMargin = isCompactLandscape ? 24 : 36;
+            const boardHeight = Math.max(64, cssHeight - topMargin - bottomMargin);
+            return { top: topMargin, height: boardHeight, bottom: topMargin + boardHeight };
+        }
+
+        function screenToCell(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const sx = clientX - rect.left;
+            const sy = clientY - rect.top;
+
+            const vBounds = getBoardVerticalBounds(rect.height);
+            const numStrings = TUNINGS[state.tuningKey].midi.length;
+            const stringSpacing = vBounds.height / numStrings;
+
+            // Check string index
+            const relY = sy - vBounds.top;
+            if (relY < -10 || relY > vBounds.height + 10) return null;
+            const stringIdx = Math.max(0, Math.min(numStrings - 1, Math.floor(relY / stringSpacing)));
+
+            // Convert screen X to world X
+            const visibleWorldW = state.WORLD_WIDTH / state.zoom;
+            let worldX = state.panX + (sx / rect.width) * visibleWorldW;
+            if (state.leftHanded) {
+                worldX = state.WORLD_WIDTH - worldX;
+            }
+
+            // Determine fret number
+            if (worldX < 0 || worldX > state.WORLD_WIDTH) return null;
+            if (worldX <= state.NUT_WIDTH) {
+                return { stringIdx, fret: 0 };
+            }
+
+            for (let f = 1; f <= state.fretCount; f++) {
+                if (worldX <= state.fretPositions[f]) {
+                    return { stringIdx, fret: f };
+                }
+            }
+            return { stringIdx, fret: state.fretCount };
+        }
+
+        // --- Marker Manipulation ---
+        function toggleOrPaintCell(stringIdx, fret) {
+            if (state.activeTool === 'pan') {
+                playNote(stringIdx, fret);
+                return;
+            }
+
+            saveHistory();
+            const key = `${stringIdx}-${fret}`;
+            const tuningMidi = TUNINGS[state.tuningKey].midi;
+            const targetPitchClass = (tuningMidi[stringIdx] + fret) % 12;
+
+            if (state.activeTool === 'eraser') {
+                if (state.paintSameNote) {
+                    // Erase all occurrences of this note
+                    for (let s = 0; s < tuningMidi.length; s++) {
+                        for (let f = 0; f <= state.fretCount; f++) {
+                            if ((tuningMidi[s] + f) % 12 === targetPitchClass) {
+                                state.markers.delete(`${s}-${f}`);
+                            }
+                        }
+                    }
+                } else {
+                    state.markers.delete(key);
+                }
+            } else if (state.activeTool === 'paint') {
+                const existing = state.markers.get(key);
+                // If tapping the exact same color on single-note mode, toggle it off for rapid editing
+                if (!state.paintSameNote && existing && existing.color === state.selectedColor) {
+                    state.markers.delete(key);
+                } else {
+                    if (state.paintSameNote) {
+                        for (let s = 0; s < tuningMidi.length; s++) {
+                            for (let f = 0; f <= state.fretCount; f++) {
+                                if ((tuningMidi[s] + f) % 12 === targetPitchClass) {
+                                    state.markers.set(`${s}-${f}`, { color: state.selectedColor });
+                                }
+                            }
+                        }
+                    } else {
+                        state.markers.set(key, { color: state.selectedColor });
+                    }
+                    playNote(stringIdx, fret);
+                }
+            }
+
+            renderAll();
+        }
+
+        // --- Rendering Engine ---
+        function resizeCanvases() {
+            const dpr = window.devicePixelRatio || 1;
+
+            // Main Fretboard Canvas
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // Minimap Canvas
+            const mRect = minimapContainer.getBoundingClientRect();
+            minimapCanvas.width = mRect.width * dpr;
+            minimapCanvas.height = mRect.height * dpr;
+            minimapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            renderAll();
+        }
+
+        function worldToScreenX(worldX, screenWidth) {
+            const visibleWorldW = state.WORLD_WIDTH / state.zoom;
+            const effectiveWorldX = state.leftHanded ? (state.WORLD_WIDTH - worldX) : worldX;
+            return ((effectiveWorldX - state.panX) / visibleWorldW) * screenWidth;
+        }
+
+        function renderMainFretboard() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const W = rect.width;
+            const H = rect.height;
+            ctx.clearRect(0, 0, W, H);
+
+            const vBounds = getBoardVerticalBounds(H);
+            const theme = WOOD_THEMES[state.woodTheme];
+            const tuningMidi = TUNINGS[state.tuningKey].midi;
+            const numStrings = tuningMidi.length;
+            const stringSpacing = vBounds.height / numStrings;
+
+            // 1. Draw Fretboard Wood Surface
+            const neckStartX = worldToScreenX(state.NUT_WIDTH, W);
+            const neckEndX = worldToScreenX(state.fretPositions[state.fretCount], W);
+            const boardLeft = Math.min(neckStartX, neckEndX);
+            const boardWidth = Math.abs(neckEndX - neckStartX);
+
+            const woodGrad = ctx.createLinearGradient(0, vBounds.top, 0, vBounds.bottom);
+            woodGrad.addColorStop(0, theme.bgTop);
+            woodGrad.addColorStop(1, theme.bgBottom);
+            ctx.fillStyle = woodGrad;
+            ctx.fillRect(boardLeft, vBounds.top, boardWidth, vBounds.height);
+
+            // Subtle fretboard binding / border
+            ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(boardLeft, vBounds.top, boardWidth, vBounds.height);
+
+            // 2. Draw Nut (Fret 0 Area)
+            const nutOuterX = worldToScreenX(0, W);
+            const nutLeft = Math.min(nutOuterX, neckStartX);
+            const nutWidth = Math.abs(neckStartX - nutOuterX);
+
+            ctx.fillStyle = '#1e293b'; // Headstock transition background
+            ctx.fillRect(nutLeft, vBounds.top, nutWidth, vBounds.height);
+
+            // Bone/Ivory Nut Bar
+            const boneWidth = Math.max(5, nutWidth * 0.25);
+            const boneX = state.leftHanded ? nutLeft : (neckStartX - boneWidth);
+            ctx.fillStyle = theme.nut;
+            ctx.fillRect(boneX, vBounds.top - 1, boneWidth, vBounds.height + 2);
+
+            // 3. Draw Fret Wires & Fret Numbers
+            const singleInlays = [3, 5, 7, 9, 15, 17, 19, 21];
+            const doubleInlays = [12, 24];
+
+            for (let f = 1; f <= state.fretCount; f++) {
+                const xPrev = worldToScreenX(state.fretPositions[f - 1], W);
+                const xCurr = worldToScreenX(state.fretPositions[f], W);
+                const cellCenterX = (xPrev + xCurr) / 2;
+                const cellWidth = Math.abs(xCurr - xPrev);
+
+                // Position Inlay Dots (Pearl/Black dots)
+                if (singleInlays.includes(f)) {
+                    ctx.beginPath();
+                    const dotRadius = Math.min(8, Math.max(4, cellWidth * 0.16));
+                    ctx.arc(cellCenterX, vBounds.top + vBounds.height / 2, dotRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = theme.inlay;
+                    ctx.fill();
+                } else if (doubleInlays.includes(f)) {
+                    const dotRadius = Math.min(7.5, Math.max(3.5, cellWidth * 0.15));
+                    const offset = vBounds.height * 0.27;
+                    ctx.fillStyle = theme.inlay;
+                    ctx.beginPath();
+                    ctx.arc(cellCenterX, vBounds.top + vBounds.height / 2 - offset, dotRadius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(cellCenterX, vBounds.top + vBounds.height / 2 + offset, dotRadius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Metallic Fret Wire
+                ctx.beginPath();
+                ctx.moveTo(xCurr, vBounds.top);
+                ctx.lineTo(xCurr, vBounds.bottom);
+                ctx.strokeStyle = theme.fretShadow;
+                ctx.lineWidth = 3.5;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(xCurr, vBounds.top);
+                ctx.lineTo(xCurr, vBounds.bottom);
+                ctx.strokeStyle = theme.fretWire;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Fret Number Label above board
+                if (cellWidth > 14 || [1, 3, 5, 7, 9, 12, 15, 17, 19, 21, 24].includes(f)) {
+                    const isMarkerFret = singleInlays.includes(f) || doubleInlays.includes(f);
+                    ctx.fillStyle = isMarkerFret ? '#fbbf24' : '#94a3b8';
+                    ctx.font = isMarkerFret ? 'bold 11px Inter, sans-serif' : '10px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'bottom';
+                    ctx.fillText(f.toString(), cellCenterX, vBounds.top - 6);
+                }
+            }
+
+            // "0" Label above Nut
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = 'bold 10px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('0', (nutOuterX + neckStartX) / 2, vBounds.top - 6);
+
+            // 4. Draw Guitar Strings (Realistic Gauge Thickness)
+            const fullLeft = Math.min(nutOuterX, neckEndX);
+            const fullRight = Math.max(nutOuterX, neckEndX);
+
+            for (let s = 0; s < numStrings; s++) {
+                const y = vBounds.top + stringSpacing * (s + 0.5);
+                // Thicker gauge for lower strings
+                const gauge = 1.1 + (s / (numStrings - 1)) * 2.1;
+
+                // String drop shadow
+                ctx.beginPath();
+                ctx.moveTo(fullLeft, y + 1.5);
+                ctx.lineTo(fullRight, y + 1.5);
+                ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+                ctx.lineWidth = gauge;
+                ctx.stroke();
+
+                // Metallic string color (wound bronze/nickel look on lower strings)
+                ctx.beginPath();
+                ctx.moveTo(fullLeft, y);
+                ctx.lineTo(fullRight, y);
+                ctx.strokeStyle = s >= 3 ? '#d6c7b2' : '#e2e8f0';
+                ctx.lineWidth = gauge;
+                ctx.stroke();
+            }
+
+            // 5. Draw Tone Markers (Colored Circles + Note/Degree Text)
+            for (let s = 0; s < numStrings; s++) {
+                const y = vBounds.top + stringSpacing * (s + 0.5);
+                const openMidi = tuningMidi[s];
+
+                for (let f = 0; f <= state.fretCount; f++) {
+                    const key = `${s}-${f}`;
+                    const marker = state.markers.get(key);
+                    const isHovered = state.hoveredCell && state.hoveredCell.stringIdx === s && state.hoveredCell.fret === f;
+
+                    if (!marker && !isHovered) continue;
+
+                    const xLeft = f === 0 ? worldToScreenX(0, W) : worldToScreenX(state.fretPositions[f - 1], W);
+                    const xRight = f === 0 ? worldToScreenX(state.NUT_WIDTH, W) : worldToScreenX(state.fretPositions[f], W);
+                    const cx = (xLeft + xRight) / 2;
+                    const cellW = Math.abs(xRight - xLeft);
+
+                    // Skip off-screen markers for performance
+                    if (cx < -30 || cx > W + 30) continue;
+
+                    // Adaptive radius so high frets never overlap awkwardly
+                    const maxRadiusByHeight = stringSpacing * 0.41;
+                    const maxRadiusByWidth = Math.max(8, cellW * 0.43);
+                    const radius = Math.min(16, maxRadiusByHeight, maxRadiusByWidth);
+
+                    if (marker) {
+                        // Outer glow/shadow
+                        ctx.beginPath();
+                        ctx.arc(cx, y, radius, 0, Math.PI * 2);
+                        ctx.fillStyle = marker.color;
+                        ctx.shadowColor = 'rgba(0,0,0,0.55)';
+                        ctx.shadowBlur = 5;
+                        ctx.shadowOffsetY = 2;
+                        ctx.fill();
+                        ctx.shadowColor = 'transparent';
+
+                        // Crisp inner ring
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+                        ctx.stroke();
+
+                        // Note Name or Interval Degree Label
+                        if (state.labelMode !== 'none' && radius >= 8) {
+                            const pitchClass = (openMidi + f) % 12;
+                            let labelText = '';
+                            if (state.labelMode === 'note') {
+                                labelText = NOTE_NAMES_SHARP[pitchClass];
+                            } else if (state.labelMode === 'degree') {
+                                const interval = (pitchClass - state.rootNote + 12) % 12;
+                                labelText = DEGREE_NAMES[interval];
+                            }
+
+                            // Choose high contrast text color
+                            const isLightBg = ['#f59e0b', '#06b6d4', '#f8fafc'].includes(marker.color);
+                            ctx.fillStyle = isLightBg ? '#0f172a' : '#ffffff';
+                            const fontSize = Math.max(8.5, Math.min(12, radius * 0.85));
+                            ctx.font = `700 ${fontSize}px Inter, sans-serif`;
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText(labelText, cx, y + 0.5);
+                        }
+                    } else if (isHovered && state.activeTool === 'paint') {
+                        // Ghost preview circle on hover
+                        ctx.beginPath();
+                        ctx.arc(cx, y, radius, 0, Math.PI * 2);
+                        ctx.fillStyle = state.selectedColor + '66';
+                        ctx.fill();
+                    }
+                }
+            }
+        }
+
+        function renderMinimap() {
+            const rect = minimapContainer.getBoundingClientRect();
+            const W = rect.width;
+            const H = rect.height;
+            minimapCtx.clearRect(0, 0, W, H);
+
+            // Draw mini fret lines
+            minimapCtx.strokeStyle = '#334155';
+            minimapCtx.lineWidth = 1;
+            for (let f = 0; f <= state.fretCount; f++) {
+                const wx = state.fretPositions[f];
+                const effWx = state.leftHanded ? (state.WORLD_WIDTH - wx) : wx;
+                const x = (effWx / state.WORLD_WIDTH) * W;
+                minimapCtx.beginPath();
+                minimapCtx.moveTo(x, 0);
+                minimapCtx.lineTo(x, H);
+                minimapCtx.stroke();
+            }
+
+            // Draw mini colored dots for existing markers
+            const numStrings = TUNINGS[state.tuningKey].midi.length;
+            state.markers.forEach((marker, key) => {
+                const [sStr, fStr] = key.split('-');
+                const s = parseInt(sStr, 10);
+                const f = parseInt(fStr, 10);
+
+                const wxLeft = f === 0 ? 0 : state.fretPositions[f - 1];
+                const wxRight = f === 0 ? state.NUT_WIDTH : state.fretPositions[f];
+                const wxCenter = (wxLeft + wxRight) / 2;
+                const effWx = state.leftHanded ? (state.WORLD_WIDTH - wxCenter) : wxCenter;
+
+                const mx = (effWx / state.WORLD_WIDTH) * W;
+                const my = ((s + 0.5) / numStrings) * H;
+
+                minimapCtx.fillStyle = marker.color;
+                minimapCtx.beginPath();
+                minimapCtx.arc(mx, my, 1.8, 0, Math.PI * 2);
+                minimapCtx.fill();
+            });
+
+            // Update Viewport Indicator Box
+            const visibleRatio = 1 / state.zoom;
+            const leftRatio = state.panX / state.WORLD_WIDTH;
+            minimapViewport.style.left = `${leftRatio * 100}%`;
+            minimapViewport.style.width = `${visibleRatio * 100}%`;
+        }
+
+        function renderAll() {
+            renderMainFretboard();
+            renderMinimap();
+        }
+
+        // --- Pointer & Multi-Touch Gesture Handlers (Tap, Pinch-Zoom, Slide-Pan) ---
+        function getPointerDistance(p1, p2) {
+            return Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY);
+        }
+
+        function getPointerCenter(p1, p2) {
+            return {
+                x: (p1.clientX + p2.clientX) / 2,
+                y: (p1.clientY + p2.clientY) / 2
+            };
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            canvas.setPointerCapture(e.pointerId);
+            state.activePointers.set(e.pointerId, e);
+            state.pointerDownPos = { x: e.clientX, y: e.clientY };
+            state.isDraggingGesture = false;
+
+            if (state.activePointers.size === 2) {
+                const pts = Array.from(state.activePointers.values());
+                state.lastPinchDist = getPointerDistance(pts[0], pts[1]);
+                state.lastPanCenter = getPointerCenter(pts[0], pts[1]);
+                state.isDraggingGesture = true;
+            } else if (state.activePointers.size === 1) {
+                state.lastPanCenter = { x: e.clientX, y: e.clientY };
+            }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (state.activePointers.has(e.pointerId)) {
+                state.activePointers.set(e.pointerId, e);
+            }
+
+            const rect = canvas.getBoundingClientRect();
+
+            // 2-Finger Pinch Zoom & Slide
+            if (state.activePointers.size === 2) {
+                const pts = Array.from(state.activePointers.values());
+                const newDist = getPointerDistance(pts[0], pts[1]);
+                const newCenter = getPointerCenter(pts[0], pts[1]);
+
+                if (state.lastPinchDist && state.lastPinchDist > 0) {
+                    const scaleFactor = newDist / state.lastPinchDist;
+                    const centerRatio = (newCenter.x - rect.left) / rect.width;
+                    setZoom(state.zoom * scaleFactor, centerRatio);
+                }
+
+                if (state.lastPanCenter) {
+                    const dx = newCenter.x - state.lastPanCenter.x;
+                    const visibleWorldW = state.WORLD_WIDTH / state.zoom;
+                    const worldDx = (dx / rect.width) * visibleWorldW;
+                    state.panX -= worldDx;
+                    clampPan();
+                    renderAll();
+                }
+
+                state.lastPinchDist = newDist;
+                state.lastPanCenter = newCenter;
+                state.isDraggingGesture = true;
+                return;
+            }
+
+            // 1-Finger Drag (Slide Pan if in 'pan' mode or dragged beyond threshold)
+            if (state.activePointers.size === 1 && state.pointerDownPos) {
+                const moveDist = Math.hypot(e.clientX - state.pointerDownPos.x, e.clientY - state.pointerDownPos.y);
+                if (moveDist > 8 || state.activeTool === 'pan') {
+                    state.isDraggingGesture = true;
+                    const dx = e.clientX - state.lastPanCenter.x;
+                    const visibleWorldW = state.WORLD_WIDTH / state.zoom;
+                    const worldDx = (dx / rect.width) * visibleWorldW;
+                    state.panX -= worldDx;
+                    clampPan();
+                    state.lastPanCenter = { x: e.clientX, y: e.clientY };
+                    renderAll();
+                    return;
+                }
+            }
+
+            // Hover preview for desktop mouse
+            if (e.pointerType === 'mouse' && state.activePointers.size === 0) {
+                state.hoveredCell = screenToCell(e.clientX, e.clientY);
+                renderMainFretboard();
+            }
+        });
+
+        canvas.addEventListener('pointerup', (e) => {
+            const wasSingleTap = state.activePointers.size === 1 && !state.isDraggingGesture;
+            state.activePointers.delete(e.pointerId);
+
+            if (state.activePointers.size < 2) {
+                state.lastPinchDist = null;
+            }
+            if (state.activePointers.size === 1) {
+                const remaining = Array.from(state.activePointers.values())[0];
+                state.lastPanCenter = { x: remaining.clientX, y: remaining.clientY };
+            }
+
+            if (wasSingleTap) {
+                const cell = screenToCell(e.clientX, e.clientY);
+                if (cell) {
+                    toggleOrPaintCell(cell.stringIdx, cell.fret);
+                }
+            }
+        });
+
+        canvas.addEventListener('pointercancel', (e) => {
+            state.activePointers.delete(e.pointerId);
+            state.lastPinchDist = null;
+        });
+
+        canvas.addEventListener('pointerleave', () => {
+            state.hoveredCell = null;
+            renderMainFretboard();
+        });
+
+        // Mouse Wheel Zoom & Horizontal Trackpad Scroll
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                const zoomFactor = e.deltaY < 0 ? 1.15 : 0.87;
+                const centerRatio = (e.clientX - rect.left) / rect.width;
+                setZoom(state.zoom * zoomFactor, centerRatio);
+            } else {
+                const visibleWorldW = state.WORLD_WIDTH / state.zoom;
+                state.panX += (e.deltaX / rect.width) * visibleWorldW;
+                clampPan();
+                renderAll();
+            }
+        }, { passive: false });
+
+        // Minimap Touch/Click Scrubbing
+        let isScrubbingMinimap = false;
+        function scrubMinimap(clientX) {
+            const rect = minimapContainer.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+            const visibleWorldW = state.WORLD_WIDTH / state.zoom;
+            state.panX = ratio * state.WORLD_WIDTH - visibleWorldW / 2;
+            clampPan();
+            renderAll();
+        }
+
+        minimapContainer.addEventListener('pointerdown', (e) => {
+            isScrubbingMinimap = true;
+            minimapContainer.setPointerCapture(e.pointerId);
+            scrubMinimap(e.clientX);
+        });
+        minimapContainer.addEventListener('pointermove', (e) => {
+            if (isScrubbingMinimap) scrubMinimap(e.clientX);
+        });
+        minimapContainer.addEventListener('pointerup', () => {
+            isScrubbingMinimap = false;
+        });
+
+        // --- UI Controls Initialization ---
+        function initUI() {
+            // 1. Build Color Palette Buttons
+            const paletteEl = document.getElementById('color-palette');
+            PALETTE.forEach((c, idx) => {
+                const btn = document.createElement('button');
+                btn.className = `color-swatch w-7 h-7 rounded-full shrink-0 transition transform active:scale-90 border-2 ${idx === 0 ? 'border-white scale-110 shadow-md' : 'border-transparent opacity-85 hover:opacity-100'}`;
+                btn.style.backgroundColor = c.hex;
+                btn.title = c.label;
+                btn.addEventListener('click', () => {
+                    state.selectedColor = c.hex;
+                    setActiveTool('paint');
+                    document.querySelectorAll('.color-swatch').forEach(el => {
+                        el.classList.remove('border-white', 'scale-110', 'shadow-md');
+                        el.classList.add('border-transparent', 'opacity-85');
+                    });
+                    btn.classList.add('border-white', 'scale-110', 'shadow-md');
+                    btn.classList.remove('border-transparent', 'opacity-85');
+                });
+                paletteEl.appendChild(btn);
+            });
+
+            // 2. Tool Selection (Paint / Eraser / Pan)
+            const toolEraserBtn = document.getElementById('tool-eraser');
+            const toolPanBtn = document.getElementById('tool-pan');
+            const statusBadge = document.getElementById('status-badge');
+
+            function setActiveTool(tool) {
+                state.activeTool = tool;
+                toolEraserBtn.classList.toggle('bg-rose-600', tool === 'eraser');
+                toolEraserBtn.classList.toggle('border-rose-400', tool === 'eraser');
+                toolPanBtn.classList.toggle('bg-amber-600', tool === 'pan');
+                toolPanBtn.classList.toggle('border-amber-400', tool === 'pan');
+
+                if (tool === 'paint') statusBadge.textContent = 'ペイントモード';
+                if (tool === 'eraser') statusBadge.textContent = '消しゴムモード';
+                if (tool === 'pan') statusBadge.textContent = 'スライド移動モード';
+            }
+
+            toolEraserBtn.addEventListener('click', () => {
+                setActiveTool(state.activeTool === 'eraser' ? 'paint' : 'eraser');
+            });
+            toolPanBtn.addEventListener('click', () => {
+                setActiveTool(state.activeTool === 'pan' ? 'paint' : 'pan');
+            });
+
+            // 3. Same-Note Batch Paint Toggle
+            const btnSameNote = document.getElementById('btn-paint-same-note');
+            const sameNoteLabel = document.getElementById('same-note-toggle');
+            btnSameNote.addEventListener('click', () => {
+                state.paintSameNote = !state.paintSameNote;
+                sameNoteLabel.textContent = state.paintSameNote ? 'ON' : 'OFF';
+                sameNoteLabel.className = state.paintSameNote ? 'font-bold text-amber-400' : 'font-bold text-slate-400';
+                showToast(state.paintSameNote ? '同音一括塗り: ON (同じ音名を全フレット一括編集)' : '同音一括塗り: OFF');
+            });
+
+            // 4. Undo & Clear All
+            document.getElementById('btn-undo').addEventListener('click', undo);
+            document.getElementById('btn-clear-all').addEventListener('click', () => {
+                if (state.markers.size === 0) return;
+                saveHistory();
+                state.markers.clear();
+                renderAll();
+                showToast('指板のマーカーをすべて消去しました');
+            });
+
+            // 5. Header Controls (Sound, Label Mode, Flip, Reset View)
+            document.getElementById('btn-sound').addEventListener('click', () => {
+                state.soundEnabled = !state.soundEnabled;
+                document.getElementById('icon-sound-on').classList.toggle('hidden', !state.soundEnabled);
+                document.getElementById('icon-sound-off').classList.toggle('hidden', state.soundEnabled);
+                showToast(state.soundEnabled ? 'ギターサウンド: ON' : 'ギターサウンド: OFF');
+            });
+
+            const btnLabelMode = document.getElementById('btn-label-mode');
+            btnLabelMode.addEventListener('click', () => {
+                if (state.labelMode === 'note') {
+                    state.labelMode = 'degree';
+                    btnLabelMode.textContent = '度数 (R/3/5)';
+                } else if (state.labelMode === 'degree') {
+                    state.labelMode = 'none';
+                    btnLabelMode.textContent = '文字なし';
+                } else {
+                    state.labelMode = 'note';
+                    btnLabelMode.textContent = '音名 (C/D)';
+                }
+                renderAll();
+            });
+
+            document.getElementById('btn-flip').addEventListener('click', () => {
+                state.leftHanded = !state.leftHanded;
+                const visibleWorldW = state.WORLD_WIDTH / state.zoom;
+                state.panX = state.leftHanded ? Math.max(0, state.WORLD_WIDTH - visibleWorldW) : 0;
+                clampPan();
+                renderAll();
+                showToast(state.leftHanded ? 'レフティ（左利き）表示に切替' : '右利き表示に切替');
+            });
+
+            document.getElementById('btn-reset-view').addEventListener('click', () => {
+                fitTwelveFretsView(true);
+            });
+
+            // Toggle bottom tool deck (auto-collapses in landscape for full fretboard view, expands on tab tap)
+            const bottomDeck = document.getElementById('bottom-deck');
+            const deckPanels = document.getElementById('deck-panels');
+            const deckToggleIcon = document.getElementById('deck-toggle-icon');
+            const deckToggleLabel = document.getElementById('deck-toggle-label');
+            let isDeckCollapsed = false;
+
+            function setDeckCollapsed(collapsed) {
+                isDeckCollapsed = collapsed;
+                deckPanels.classList.toggle('hidden', collapsed);
+                deckToggleIcon.textContent = collapsed ? '▲' : '▼';
+                deckToggleLabel.textContent = collapsed ? 'ツール表示' : '隠す';
+                requestAnimationFrame(resizeCanvases);
+            }
+
+            document.getElementById('btn-toggle-deck').addEventListener('click', () => {
+                setDeckCollapsed(!isDeckCollapsed);
+            });
+
+            // Auto-adjust deck visibility when rotating between portrait & landscape
+            function syncDeckWithOrientation() {
+                const isMobileLandscape = window.innerWidth > window.innerHeight && window.innerHeight <= 540;
+                setDeckCollapsed(isMobileLandscape);
+            }
+            window.addEventListener('orientationchange', () => setTimeout(syncDeckWithOrientation, 120));
+            syncDeckWithOrientation();
+
+            // 6. Zoom Buttons & Quick Fret Jump Pills
+            document.getElementById('btn-zoom-in').addEventListener('click', () => setZoom(state.zoom * 1.25, 0.5));
+            document.getElementById('btn-zoom-out').addEventListener('click', () => setZoom(state.zoom * 0.8, 0.5));
+
+            document.querySelectorAll('.jump-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const fret = parseInt(btn.dataset.jump, 10);
+                    jumpToFret(fret);
+                });
+            });
+
+            // 7. Bottom Tabs Switching
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (isDeckCollapsed) {
+                        setDeckCollapsed(false);
+                    }
+                    const target = btn.dataset.tab;
+                    document.querySelectorAll('.tab-btn').forEach(b => {
+                        b.classList.remove('border-amber-500', 'text-amber-400', 'bg-slate-800/40');
+                        b.classList.add('border-transparent', 'text-slate-400');
+                    });
+                    btn.classList.add('border-amber-500', 'text-amber-400', 'bg-slate-800/40');
+                    btn.classList.remove('border-transparent', 'text-slate-400');
+
+                    document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.add('hidden'));
+                    document.getElementById(`tab-${target}`).classList.remove('hidden');
+                });
+            });
+
+            // 8. Scale & Chord Auto-Generator
+            document.getElementById('btn-apply-preset').addEventListener('click', () => {
+                const root = parseInt(document.getElementById('preset-root').value, 10);
+                const scaleKey = document.getElementById('preset-type').value;
+                const colorByDegree = document.getElementById('preset-color-by-degree').checked;
+                const intervals = SCALES[scaleKey];
+
+                state.rootNote = root;
+                saveHistory();
+                state.markers.clear();
+
+                const tuningMidi = TUNINGS[state.tuningKey].midi;
+                for (let s = 0; s < tuningMidi.length; s++) {
+                    for (let f = 0; f <= state.fretCount; f++) {
+                        const pitchClass = (tuningMidi[s] + f) % 12;
+                        const interval = (pitchClass - root + 12) % 12;
+                        if (intervals.includes(interval)) {
+                            const color = colorByDegree ? DEGREE_COLORS[interval] : state.selectedColor;
+                            state.markers.set(`${s}-${f}`, { color });
+                        }
+                    }
+                }
+
+                renderAll();
+                const rootName = NOTE_NAMES_SHARP[root];
+                showToast(`${rootName} のスケール/コードトーンを表示しました`);
+            });
+
+            // 9. Board & Tuning Settings
+            document.getElementById('setting-tuning').addEventListener('change', (e) => {
+                state.tuningKey = e.target.value;
+                renderAll();
+                showToast(`チューニング変更: ${TUNINGS[state.tuningKey].name}`);
+            });
+
+            document.getElementById('setting-frets').addEventListener('change', (e) => {
+                state.fretCount = parseInt(e.target.value, 10);
+                computeFretGeometry();
+                fitTwelveFretsView(false);
+            });
+
+            document.getElementById('setting-wood').addEventListener('change', (e) => {
+                state.woodTheme = e.target.value;
+                renderAll();
+            });
+
+            // Export PNG Image
+            document.getElementById('btn-export-png').addEventListener('click', () => {
+                const link = document.createElement('a');
+                link.download = `fretboard-${Date.now()}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast('現在の指板を画像として保存しました');
+            });
+        }
+
+        // --- Bootstrap ---
+        window.addEventListener('resize', resizeCanvases);
+        window.addEventListener('load', () => {
+            computeFretGeometry();
+            initUI();
+            resizeCanvases();
+            fitTwelveFretsView(false);
+
+            // Pre-populate A Minor Pentatonic on first load so the user sees an immediate rich example
+            const defaultIntervals = SCALES.minor_pentatonic;
+            const tuningMidi = TUNINGS.standard.midi;
+            for (let s = 0; s < tuningMidi.length; s++) {
+                for (let f = 0; f <= state.fretCount; f++) {
+                    const interval = ((tuningMidi[s] + f) % 12 - 9 + 12) % 12;
+                    if (defaultIntervals.includes(interval)) {
+                        state.markers.set(`${s}-${f}`, { color: DEGREE_COLORS[interval] });
+                    }
+                }
+            }
+            renderAll();
+        });
+    </script>
+</body>
+</html>
