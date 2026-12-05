@@ -4,7 +4,7 @@
 "description": "インタラクティブなギター指板・スケール・コードトーン可視化＆サウンドスタジオ",
 "start_url": "./index.html",
 "scope": "./",
-"display": "fullscreen",
+"display": "standalone",
 "orientation": "landscape",
 "background_color": "#020617",
 "theme_color": "#0f172a",
