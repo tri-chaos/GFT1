@@ -80,7 +80,7 @@
 
         <!-- View & Audio Controls -->
         <div class="flex items-center gap-1.5">
-            <!-- Install PWA App Button (shown when install prompt is available) -->
+            <!-- Install PWA App Button -->
             <button id="btn-install-app" class="hidden px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-xs font-bold text-slate-950 shadow transition active:scale-95" title="アプリとしてインストール">
                 📲 アプリ化
             </button>
@@ -95,7 +95,7 @@
                 </svg>
             </button>
 
-            <!-- Label Mode Toggle (Note Name / Interval / Off) -->
+            <!-- Label Mode Toggle -->
             <button id="btn-label-mode" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition active:scale-95">
                 音名 (C/D)
             </button>
@@ -107,10 +107,20 @@
                 </svg>
             </button>
 
-            <!-- Reset View Button -->
-            <button id="btn-reset-view" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition active:scale-95" title="表示リセット">
+            <!-- Reset View Button (Circular Refresh Icon) -->
+            <button id="btn-reset-view" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition active:scale-95" title="0〜12F表示リセット">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+            </button>
+
+            <!-- Fullscreen Toggle Button -->
+            <button id="btn-fullscreen" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition active:scale-95" title="全画面表示切替">
+                <svg id="icon-fs-enter" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"></path>
+                </svg>
+                <svg id="icon-fs-exit" class="w-4 h-4 hidden text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 4v4H4M16 4v4h4M8 20v-4H4M16 20v-4h4"></path>
                 </svg>
             </button>
         </div>
@@ -146,19 +156,6 @@
         <!-- Floating Quick Hint / Toast Notification -->
         <div id="toast-msg" class="absolute top-3 left-1/2 -translate-x-1/2 bg-slate-800/95 text-slate-100 text-xs px-3.5 py-1.5 rounded-full border border-slate-700 shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-30 whitespace-nowrap">
             メッセージ
-        </div>
-
-        <!-- Floating Quick Fret Jump Pills -->
-        <div id="jump-pills-bar" class="absolute bottom-1.5 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-slate-900/85 backdrop-blur-sm px-2 py-0.5 rounded-full border border-slate-800/80 shadow-lg max-w-[95vw] overflow-x-auto no-scrollbar">
-            <span class="text-[10px] text-slate-400 px-1 font-semibold">移動:</span>
-            <button data-jump="0" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">Open</button>
-            <button data-jump="3" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">3F</button>
-            <button data-jump="5" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">5F</button>
-            <button data-jump="7" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">7F</button>
-            <button data-jump="9" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">9F</button>
-            <button data-jump="12" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">12F</button>
-            <button data-jump="15" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">15F</button>
-            <button data-jump="19" class="jump-btn px-2 py-0.5 text-[11px] rounded-full bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition">19F</button>
         </div>
     </main>
 
@@ -336,7 +333,6 @@
             ictx.fillStyle = grad;
             ictx.fillRect(0, 0, 180, 180);
 
-            // Guitar fretboard lines & dots motif
             ictx.strokeStyle = 'rgba(255,255,255,0.85)';
             ictx.lineWidth = 4;
             for (let i = 1; i <= 4; i++) {
@@ -612,33 +608,10 @@
             renderAll();
         }
 
-        function jumpToFret(fretNum) {
-            const visibleWorldW = state.WORLD_WIDTH / state.zoom;
-            let targetWorldX = 0;
-
-            if (fretNum === 0) {
-                targetWorldX = 0;
-            } else {
-                const idx = Math.min(fretNum, state.fretCount);
-                const fretLeft = state.fretPositions[idx - 1];
-                const fretRight = state.fretPositions[idx];
-                const centerFret = (fretLeft + fretRight) / 2;
-                targetWorldX = centerFret - visibleWorldW * 0.35;
-            }
-
-            if (state.leftHanded) {
-                targetWorldX = state.WORLD_WIDTH - targetWorldX - visibleWorldW;
-            }
-
-            state.panX = targetWorldX;
-            clampPan();
-            renderAll();
-        }
-
         function getBoardVerticalBounds(cssHeight) {
             const isCompactLandscape = window.innerWidth > window.innerHeight && cssHeight < 250;
             const topMargin = isCompactLandscape ? 16 : 26;
-            const bottomMargin = isCompactLandscape ? 24 : 36;
+            const bottomMargin = isCompactLandscape ? 12 : 18;
             const boardHeight = Math.max(64, cssHeight - topMargin - bottomMargin);
             return { top: topMargin, height: boardHeight, bottom: topMargin + boardHeight };
         }
@@ -723,6 +696,7 @@
 
         function resizeCanvases() {
             const dpr = window.devicePixelRatio || 1;
+
             const rect = canvas.parentElement.getBoundingClientRect();
             canvas.width = rect.width * dpr;
             canvas.height = rect.height * dpr;
@@ -754,6 +728,7 @@
             const numStrings = tuningMidi.length;
             const stringSpacing = vBounds.height / numStrings;
 
+            // 1. Draw Fretboard Wood Surface
             const neckStartX = worldToScreenX(state.NUT_WIDTH, W);
             const neckEndX = worldToScreenX(state.fretPositions[state.fretCount], W);
             const boardLeft = Math.min(neckStartX, neckEndX);
@@ -769,6 +744,7 @@
             ctx.lineWidth = 1.5;
             ctx.strokeRect(boardLeft, vBounds.top, boardWidth, vBounds.height);
 
+            // 2. Draw Nut (Fret 0 Area)
             const nutOuterX = worldToScreenX(0, W);
             const nutLeft = Math.min(nutOuterX, neckStartX);
             const nutWidth = Math.abs(neckStartX - nutOuterX);
@@ -781,6 +757,7 @@
             ctx.fillStyle = theme.nut;
             ctx.fillRect(boneX, vBounds.top - 1, boneWidth, vBounds.height + 2);
 
+            // 3. Draw Fret Wires & Fret Numbers
             const singleInlays = [3, 5, 7, 9, 15, 17, 19, 21];
             const doubleInlays = [12, 24];
 
@@ -828,15 +805,16 @@
                     ctx.font = isMarkerFret ? 'bold 11px Inter, sans-serif' : '10px Inter, sans-serif';
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'bottom';
-                    ctx.fillText(f.toString(), cellCenterX, vBounds.top - 6);
+                    ctx.fillText(f.toString(), cellCenterX, vBounds.top - 5);
                 }
             }
 
             ctx.fillStyle = '#94a3b8';
             ctx.font = 'bold 10px Inter, sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText('0', (nutOuterX + neckStartX) / 2, vBounds.top - 6);
+            ctx.fillText('0', (nutOuterX + neckStartX) / 2, vBounds.top - 5);
 
+            // 4. Draw Guitar Strings
             const fullLeft = Math.min(nutOuterX, neckEndX);
             const fullRight = Math.max(nutOuterX, neckEndX);
 
@@ -859,6 +837,7 @@
                 ctx.stroke();
             }
 
+            // 5. Draw Tone Markers
             for (let s = 0; s < numStrings; s++) {
                 const y = vBounds.top + stringSpacing * (s + 0.5);
                 const openMidi = tuningMidi[s];
@@ -1169,7 +1148,7 @@
                 state.paintSameNote = !state.paintSameNote;
                 sameNoteLabel.textContent = state.paintSameNote ? 'ON' : 'OFF';
                 sameNoteLabel.className = state.paintSameNote ? 'font-bold text-amber-400' : 'font-bold text-slate-400';
-                showToast(state.paintSameNote ? '同音一括塗り: ON (同じ音名を全フレット一括編集)' : '同音一括塗り: OFF');
+                showToast(state.paintSameNote ? '同音一括塗り: ON' : '同音一括塗り: OFF');
             });
 
             document.getElementById('btn-undo').addEventListener('click', undo);
@@ -1216,6 +1195,42 @@
                 fitTwelveFretsView(true);
             });
 
+            // Fullscreen & Landscape Lock Helper
+            async function enterLandscapeFullscreen() {
+                try {
+                    const docEl = document.documentElement;
+                    if (!document.fullscreenElement && docEl.requestFullscreen) {
+                        await docEl.requestFullscreen();
+                    }
+                    if (screen.orientation && screen.orientation.lock) {
+                        await screen.orientation.lock('landscape').catch(() => {});
+                    }
+                } catch (e) {}
+            }
+
+            document.getElementById('btn-fullscreen').addEventListener('click', async () => {
+                if (!document.fullscreenElement) {
+                    await enterLandscapeFullscreen();
+                    showToast('全画面表示に切り替えました');
+                } else if (document.exitFullscreen) {
+                    await document.exitFullscreen();
+                    showToast('全画面表示を解除しました');
+                }
+            });
+
+            document.addEventListener('fullscreenchange', () => {
+                const isFs = !!document.fullscreenElement;
+                document.getElementById('icon-fs-enter').classList.toggle('hidden', isFs);
+                document.getElementById('icon-fs-exit').classList.toggle('hidden', !isFs);
+            });
+
+            document.addEventListener('pointerdown', function autoFullscreenOnFirstTap() {
+                if (!document.fullscreenElement) {
+                    enterLandscapeFullscreen();
+                }
+                document.removeEventListener('pointerdown', autoFullscreenOnFirstTap);
+            }, { once: true });
+
             const deckPanels = document.getElementById('deck-panels');
             const deckToggleIcon = document.getElementById('deck-toggle-icon');
             const deckToggleLabel = document.getElementById('deck-toggle-label');
@@ -1242,13 +1257,6 @@
 
             document.getElementById('btn-zoom-in').addEventListener('click', () => setZoom(state.zoom * 1.25, 0.5));
             document.getElementById('btn-zoom-out').addEventListener('click', () => setZoom(state.zoom * 0.8, 0.5));
-
-            document.querySelectorAll('.jump-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const fret = parseInt(btn.dataset.jump, 10);
-                    jumpToFret(fret);
-                });
-            });
 
             document.querySelectorAll('.tab-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
